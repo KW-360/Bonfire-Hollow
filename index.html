@@ -23,6 +23,9 @@ button.weg{background:#8a3426}
 button small{display:block;font-size:12.5px;opacity:.75;font-weight:500}
 .leiste{top:max(10px,env(safe-area-inset-top));display:flex;gap:clamp(8px,1.8vw,20px);padding:9px clamp(9px,1.6vw,18px);white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;align-items:center}
 #rohstoffe{left:max(10px,env(safe-area-inset-left))}
+.leiste small{opacity:.6;font-weight:500;font-size:12px}
+#karte{inset:auto;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:220px;height:112px;background:#1f1813f0;border:1.5px solid #c9a15a;border-radius:12px;z-index:1}
+@media (max-width:760px){#karte{width:136px;height:70px}}
 #volk{right:max(10px,env(safe-area-inset-right))}
 #volk button{min-height:28px;min-width:36px;padding:0 8px}
 #uhr{left:50%;transform:translateX(-50%)}
@@ -37,8 +40,16 @@ button small{display:block;font-size:12.5px;opacity:.75;font-weight:500}
 .rund{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;font-size:28px;line-height:1.1;padding:0;box-shadow:0 6px 18px #0006}
 .rund small{font-size:11px;font-weight:700;opacity:1}
 #frei{left:14px;background:#1f1813f0}
-#bauknopf{right:14px;background:#b9492f}
-.blatt{left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(660px,calc(100vw - 200px));min-width:min(340px,96vw);padding:12px 14px;max-height:45vh;overflow:auto}
+#bauknopf{right:14px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 122px);background:#b9492f}
+@media (max-width:1000px){#uhr{left:auto;transform:none;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 56px)}#meldung{top:calc(max(10px,env(safe-area-inset-top)) + 180px)}}
+.blatt{left:10px;right:240px;bottom:max(10px,env(safe-area-inset-bottom));max-width:720px;margin:0 auto;padding:12px 14px;max-height:45vh;overflow:auto}
+@media (max-width:760px){.blatt{right:154px}}
+#auswahl{display:flex;gap:12px}
+#auswahl[hidden]{display:none}
+#a-befehle{display:grid;grid-template-columns:repeat(2,70px);gap:6px;align-content:start}
+#a-befehle button{font-size:21px;padding:4px 0;line-height:1.15}
+#a-befehle small{font-size:11px}
+#a-info{flex:1;min-width:0}
 .reihe{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
 .reihe button{flex:1 1 130px}
 #reiter button{flex:1 1 90px}
@@ -64,10 +75,10 @@ dialog .gruppe{margin-top:16px}
 <body>
 <canvas id="feld" aria-label="Spielfeld"></canvas>
 <div id="rohstoffe" class="tafel leiste">
-  <span title="Holz">🪵 <span id="holz"></span></span>
-  <span title="Essen" id="essen-knopf">🍞 <span id="essen"></span></span>
-  <span title="Stein">🪨 <span id="stein"></span></span>
-  <span title="Gold">🪙 <span id="gold"></span></span>
+  <span title="Holz">🪵 <span id="holz"></span> <small id="w-holz"></small></span>
+  <span title="Essen" id="essen-knopf">🍞 <span id="essen"></span> <small id="w-essen"></small></span>
+  <span title="Stein">🪨 <span id="stein"></span> <small id="w-stein"></small></span>
+  <span title="Gold">🪙 <span id="gold"></span> <small id="w-gold"></small></span>
 </div>
 <div id="uhr" class="tafel leiste"></div>
 <div id="volk" class="tafel leiste">
@@ -85,14 +96,22 @@ dialog .gruppe{margin-top:16px}
   <div id="h-text" class="klein"></div><div class="reihe" id="h-knoepfe"></div>
 </div>
 <div id="auswahl" class="tafel blatt" hidden>
-  <div class="kopf"><div><b id="a-name"></b><div id="a-tun" class="klein"></div></div><button id="a-zu" aria-label="Auswahl schließen">✕</button></div>
-  <div class="reihe" id="a-balken" style="flex-wrap:nowrap">
-    <div class="balken">🍓<span><i id="a-hunger"></i></span></div>
-    <div class="balken">💧<span><i id="a-durst"></i></span></div>
-    <div class="balken">💤<span><i id="a-wach"></i></span></div>
+  <div id="a-befehle">
+    <button id="a-bau">🔨<small>Bauen</small></button><button id="a-frei">✋<small>Stopp</small></button>
+    <button id="a-heim">🔥<small>Zum Feuer</small></button><button id="a-alle">👥<small>Alle Freien</small></button>
   </div>
-  <div class="reihe"><button id="a-frei">Arbeit beenden</button><button id="a-alle">Alle Freien wählen</button></div>
+  <div id="a-info">
+    <div class="kopf"><b id="a-name"></b><button id="a-zu" aria-label="Auswahl schließen">✕</button></div>
+    <div id="a-tun" class="klein"></div>
+    <div class="reihe" id="a-balken" style="flex-wrap:nowrap">
+      <div class="balken">🍞<span><i id="a-hunger"></i></span></div>
+      <div class="balken">💧<span><i id="a-durst"></i></span></div>
+      <div class="balken">💤<span><i id="a-wach"></i></span></div>
+    </div>
+    <div class="klein" style="margin-top:8px">Tippe auf ein Ziel, um loszuschicken.</div>
+  </div>
 </div>
+<canvas id="karte" width="400" height="204" aria-label="Übersichtskarte"></canvas>
 <div id="setzen" class="tafel" hidden><button id="s-ja" class="gut" aria-label="Hier bauen">✓</button><button id="s-nein" class="weg" aria-label="Abbrechen">✕</button></div>
 <dialog id="innen">
   <div class="kopf"><b id="i-name"></b><button id="i-zu" aria-label="Schließen">✕</button></div>
@@ -116,6 +135,7 @@ dialog .gruppe{margin-top:16px}
 <script src="js/nacht.js"></script>
 <script src="js/tiere.js"></script>
 <script src="js/bauten.js"></script>
+<script src="js/ausbau.js"></script>
 <script src="js/aufgaben.js"></script>
 <script src="js/bedienung.js"></script>
 </body>

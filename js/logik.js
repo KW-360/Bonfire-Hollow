@@ -69,6 +69,7 @@ function neuesSpiel() {
   herde("hirsch", 8, 4, 40, 74); herde("schwein", 6, 3, 40, 74); herde("kuh", 4, 3, 40, 70); herde("schaf", 4, 4, 38, 70);
   for (let k = 0; k < 7; k++) { const p = ort(25, 72, 9); if (p) gruppe("wasser", p[0], p[1], 9, 2.2); }
   gruppe("baum", MITTE, MITTE, 25, 34); gruppe("baum", MITTE, MITTE, 220, 78); gruppe("reisig", MITTE, MITTE, 4, 5.5);
+  S.holz += 10 * funken(); S.essen += 10 * funken();
   for (let i = 0; i < 3; i++) neuerBewohner(MITTE + (i - 1), MITTE + 1.3, null);
 }
 
@@ -80,8 +81,8 @@ function neuerBewohner(x, y, beruf = null) {
   return name;
 }
 
-const reicht = k => S.holz >= (k.holz || 0) && S.stein >= (k.stein || 0) && S.gold >= (k.gold || 0);
-const zahle = k => { S.holz -= k.holz || 0; S.stein -= k.stein || 0; S.gold -= k.gold || 0; };
+const reicht = k => S.holz >= (k.holz || 0) && S.essen >= (k.essen || 0) && S.stein >= (k.stein || 0) && S.gold >= (k.gold || 0) && S.xp >= (k.xp || 0);
+const zahle = k => { S.holz -= k.holz || 0; S.essen -= k.essen || 0; S.xp -= k.xp || 0; S.stein -= k.stein || 0; S.gold -= k.gold || 0; };
 // Häuser: 1 = Zelt, 2 = Hütte, 3 = Steinhaus
 const HAUS = [null, {name:"Kate", bild:"kate", betten:1}, {name:"Haus", bild:"haus", betten:2, holz:20, stein:5, dauer:14}, {name:"Großes Haus", bild:"grosshaus", betten:4, holz:40, stein:40, gold:10, dauer:30}];
 const GEBAEUDE = ["stall","muehle","baeckerei","fischerhuette","jagdhuette","huette","brunnen","lager","latrine","werkbank","wachhaus","leuchtfeuer"];
@@ -298,9 +299,9 @@ function lebe(l, i, dt) {
   }
   if (!l.tun && l.pause <= 0) { l.tun = plane(l); if (!l.tun) l.pause = 1; }
 
-  let tempo = l.hunger <= 0 || l.durst <= 0 || l.wach <= 0 ? .9 : 1.7 * vielfaltBonus();
+  let tempo = l.hunger <= 0 || l.durst <= 0 || l.wach <= 0 ? .9 : 1.7 * vielfaltBonus() * (1 + .08 * stufeVon("stiefel"));
   if (l.angst > 0) { l.angst -= dt; tempo = 2.6; }
-  if (l.beruf === "wache" && nachtWert() > .5 && l.fackel > 0) l.fackel -= dt * 1.6;
+  if (l.beruf === "wache" && nachtWert() > .5 && l.fackel > 0) l.fackel -= dt * 1.6 / (1 + .3 * stufeVon("fackeln"));
   if (l.beruf === "wache" && wacheKampf(l, dt, tempo)) return;
   const a = l.tun, wx = MITTE + Math.cos(i * 2.4) * 1.5, wy = MITTE + Math.sin(i * 2.4) * 1.5;
   // Am Feuer: jeder hat seinen Platz im Ring.
@@ -335,7 +336,7 @@ function lebe(l, i, dt) {
     let menge = l.menge || TRAGEN[l.last];
     if (l.last === "essen") {
       let sorte = l.sorte || "Beeren";
-      if (sorte === "Weizen" && anzahl("muehle") && anzahl("baeckerei")) { sorte = "Brot"; menge += 3; }
+      if (sorte === "Weizen" && anzahl("muehle") && anzahl("baeckerei")) { sorte = "Brot"; menge += 2; }
       liefere(sorte, menge); l.sorte = null;
     } else S[l.last] += menge;
     effekt({art:"text", x:l.x, y:l.y, text:`+${menge} ${BERUFE[l.last].bild}`}); l.last = null; weg();
@@ -349,9 +350,9 @@ function lebe(l, i, dt) {
     if (d.art === "reisig") { l.last = "holz"; l.menge = d.menge; nimm(d); return weg(); }
     const vorher = Math.floor(a.zeit / .8); a.zeit += eile;
     if (Math.floor(a.zeit / .8) > vorher) { d.stoss = uhr; effekt({art:"splitter", x:a.x, y:a.y, was:d.art}); }
-    if (a.zeit >= (anzahl("werkbank") || S.werkzeug ? 2.3 : 3.2) * (d.art === "fischerhuette" ? 1.8 : 1)) {
+    if (a.zeit >= sammelZeit(d)) {
       l.sorte = {busch:"Beeren", beet:"Weizen", apfel:"Äpfel", fischerhuette:"Fisch"}[d.art];
-      l.last = ART_VON[d.art]; l.menge = Math.min(TRAGEN[l.last], d.menge); d.menge -= l.menge;
+      l.last = ART_VON[d.art]; l.menge = Math.min(TRAGEN[l.last] + stufeVon("koerbe"), d.menge); d.menge -= l.menge;
       if (d.menge <= 0) {
         if (d.art === "baum") { effekt({art:"fall", x:a.x, y:a.y, seite:l.x + -l.y > a.x - a.y ? -1 : 1}); d.art = "stumpf"; d.ruhe = 60; }
         else if (d.art === "beet") neuSaeen(d);
@@ -434,7 +435,7 @@ function lebe(l, i, dt) {
 let verblasst = 0;
 function schritt(dt) {
   S.zeit += dt;
-  S.glut = Math.max(0, S.glut - dt * (0.5 + 0.25 * S.stufe));
+  S.glut = Math.max(0, S.glut - dt * (0.5 + 0.25 * S.stufe) / (1 + .2 * stufeVon("glut")));
   while (S.glut <= 60 && S.holz >= 1) { S.holz -= 1; S.glut += 8; }
   for (const d of [...S.dinge]) if (d.ruhe > 0) { d.ruhe -= dt; if (d.ruhe <= 0 && d.art === "stumpf") nimm(d); }
   if ((S.reisig = (S.reisig || 0) + dt) > 30) {       // Reisig liegt immer irgendwo herum: keine Sackgasse
@@ -449,17 +450,7 @@ function schritt(dt) {
   if ((verblasst += dt) > 25) { verblasst = 0; for (const k in S.pfad) if (S.pfad[k] > 0 && --S.pfad[k] <= 0) delete S.pfad[k]; }
   S.leute.forEach((l, i) => lebe(l, i, dt));
 
-  if (S.leute.length < betten() && S.essen >= 10 && S.glut >= 40) {
-    S.zuzug += dt;
-    if (S.zuzug >= 45) {
-      S.zuzug = 0;
-      for (let versuch = 0; versuch < 20; versuch++) {
-        const w = Math.random() * 2 * Math.PI, r = radius() + .5, x = Math.round(MITTE + Math.cos(w) * r), y = Math.round(MITTE + Math.sin(w) * r);
-        if (!begehbar(x, y) || !suche(x, y, (a, b) => Math.hypot(a - MITTE, b - MITTE) < 2, MITTE, MITTE)) continue;
-        melde(neuerBewohner(x, y) + " hat dein Feuer gesehen und bleibt."); break;
-      }
-    }
-  } else S.zuzug = 0;
+  ausbildungSchritt(dt);
 }
 
 /* ---------- Speichern ---------- */

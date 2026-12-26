@@ -55,9 +55,9 @@ function wacheKampf(l, dt, tempo) {
     return true;
   }
   a.da = true;
-  const vorher = Math.floor(a.zeit / .8); a.zeit += dt;
-  if (Math.floor(a.zeit / .8) > vorher) {
-    ziel.leben--; ziel.weh = .25; ziel.zurueck = .5; effekt({art:"splitter", x:ziel.x, y:ziel.y, was:"fels"});
+  const takt = .8 / (1 + .15 * stufeVon("drill")), vorher = Math.floor(a.zeit / takt); a.zeit += dt;
+  if (Math.floor(a.zeit / takt) > vorher) {
+    ziel.leben -= 1 + .35 * stufeVon("waffen"); ziel.weh = .25; ziel.zurueck = .5; effekt({art:"splitter", x:ziel.x, y:ziel.y, was:"fels"});
     if (ziel.leben <= 0) {
       MONSTER.splice(MONSTER.indexOf(ziel), 1); const lohn = ziel.art === "wurzel" ? 3 : 2; S.xp += lohn; S.gold += 1;
       effekt({art:"staub", x:ziel.x, y:ziel.y, g:.8}); effekt({art:"text", x:l.x, y:l.y, text:`+${lohn} ⭐ +1 🪙`});

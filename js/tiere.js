@@ -24,8 +24,8 @@ function tierSchritt(dt) {
       if (begehbar(Math.round(x), Math.round(y))) { t.zx = x; t.zy = y; }
     }
   }
-  // Alle 40 Sekunden: Eier, Milch, Wolle und Nachwuchs
-  if ((hofUhr += dt) < 40) return;
+  // Alle 90 Sekunden: Eier, Milch, Wolle und Nachwuchs
+  if ((hofUhr += dt) < 90) return;
   hofUhr = 0;
   const eier = S.tiere.filter(t => t.zahm && t.art === "huhn").length, milch = 2 * S.tiere.filter(t => t.zahm && t.art === "kuh").length;
   if (eier) liefere("Eier", eier); if (milch) liefere("Milch", milch);

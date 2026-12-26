@@ -23,3 +23,5 @@ Alle Grafiken im Spiel sind gezeichnete Platzhalter. Eigene Bilder (PNG mit tran
 Rohstoffe (Holz, Nahrung, Stein, Gold) sind endlich. Mit Leuchtfeuern am Rand des Lichts erschließt du neues Land. Nachts kommen Schatten, Wachen vertreiben sie. Im Menü (☰) gibt es „Nacht ansehen“.
 
 Nahrung: Beeren, Äpfel, Weizen (mit Mühle und Bäckerei als Brot), Fisch, Jagdwild und Tiere im Stall. Abwechslung macht die Bewohner schneller.
+
+Häuser bilden neue Bewohner aus, Lager, Wachhaus und Feuer bieten Verbesserungen in Stufen. Ab Feuerstufe 3 kann man weiterziehen: neu beginnen und Funken mit dauerhaftem Bonus behalten.
