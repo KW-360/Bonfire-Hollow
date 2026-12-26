@@ -13,7 +13,7 @@ function schicke(art) {
 function baueHin(art) {
   if (imBau(art)) return null;
   if (wahl === art) return {knopf:"s-ja"};
-  if ($("baumenue").hidden) return null;
+  if ($("baumenue").hidden) return {knopf:"d-bauen"};
   const gruppe = Object.keys(GRUPPEN).find(g => GRUPPEN[g].includes(art));
   return reiter === gruppe ? {knopf:"b-" + art} : {knopf:[...$("reiter").children].find(b => b.dataset.g === gruppe)};
 }
@@ -27,18 +27,16 @@ const AUFGABEN = [
   {titel:"Erobere die erste Ruine", hilfe:"Wachen ins Unbekannte schicken, bis eine Ruine auftaucht. Dann angreifen.", fertig:() => S.dinge.some(d => d.art === "ruine" && d.leer), zeig:() => (d => d && {feld:[d.x + .5, d.y + .5], hoch:110})(S.dinge.find(d => d.art === "ruine" && d.stark === 2 && erkundet(d.x, d.y)))},
   {titel:"Erreiche die Dorfzeit", hilfe:"Baue 4 Gebäude, dann tippe auf das Lagerfeuer.", fertig:() => epoche() >= 1, zeig:() => hausDing === "feuer" ? {knopf:"h-epoche"} : {feld:[MITTE, MITTE], hoch:120}},
   {titel:"Vergrößere das Feuer", hilfe:"Tippe auf das Lagerfeuer.", fertig:() => S.stufe >= 2 || !!S.ausbau, zeig:() => hausDing === "feuer" ? {knopf:"h-feuer"} : {feld:[MITTE, MITTE], hoch:120}},
-  {titel:"Breite dich aus", hilfe:"Baue ein Leuchtfeuer am Rand des Lichts.", fertig:() => LEUCHTEN.length > 0, zeig:() => baueHin("leuchtfeuer")},
-  {titel:"Kaufe eine Verbesserung", hilfe:"Bei den Werkzeugen (unten: Rohstoffe) oder am Feuer.", fertig:() => Object.values(S.up || {}).some(n => n > 0)},
+  {titel:"Breite dich aus", hilfe:"Jedes Gebäude bringt Licht: Baue am Rand weiter.", fertig:() => S.dinge.some(d => GEBAEUDE.includes(d.art) && !ORTE.includes(d.art) && Math.hypot(d.x - MITTE, d.y - MITTE) > 8)},
+  {titel:"Kaufe ein Upgrade", hilfe:"Unten auf ⬆️ Upgrades.", fertig:() => Object.values(S.up || {}).some(n => n > 0)},
   {titel:"Wachse auf 12 Bewohner", hilfe:"Baue Häuser und sorge für Essen.", fertig:() => S.leute.length >= 12},
   {titel:"Entfache das Freudenfeuer", hilfe:"Feuer auf Stufe 4.", fertig:() => S.stufe >= 4},
 ];
 function warnungText() {
   if (S.glut < 30 && S.holz < 1) return "⚠️ Das Feuer erlischt! Hole Holz.";
   if (S.essen < 3) return "⚠️ Das Essen ist aus.";
-  if (S.dinge.some(d => SPEICHER[d.art] && fuellung(d) >= KAP)) return "📦 Ein Lager ist voll. Tippe darauf.";
   if (S.leute.some(l => l.getroffen)) return "⚔️ Deine Leute werden angegriffen!";
-  if (S.blutAktiv !== undefined) return "🩸 Blutmond!";
-  if (MONSTER.length) return "👁️ Etwas schleicht im Dunkeln.";
+  if (MONSTER.some(m => m.raub)) return "🏴 Räuber greifen an!";
   return "";
 }
 function zeigeAufgabe() {
@@ -61,10 +59,4 @@ function maleZeiger() {
   poly("#ffe27a", [u - 9, y - 30], [u + 9, y - 30], [u + 9, y - 14], [u + 18, y - 14], [u, y + 6], [u - 18, y - 14], [u - 9, y - 14]);
   linie("#6b4a10", 2, [u - 9, y - 30], [u + 9, y - 30], [u + 9, y - 14], [u + 18, y - 14], [u, y + 6], [u - 18, y - 14], [u - 9, y - 14], [u - 9, y - 30]);
   g.restore();
-}
-let warZ = 0;
-function warneNacht() {
-  const z = (S.zeit || 0) % 290;
-  if (warZ < 120 && z >= 120 && z < 130) melde("🌆 Bald wird es Nacht. Hol deine Leute näher ans Feuer.");
-  warZ = z;
 }

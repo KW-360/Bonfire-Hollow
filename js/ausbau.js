@@ -13,7 +13,7 @@ const UPGRADES = {
 };
 const stufeVon = k => S.up?.[k] || 0;
 // Jede Stufe kostet deutlich mehr als die davor.
-const upPreis = k => Object.fromEntries(Object.entries(UPGRADES[k].k).map(([r, n]) => [r, Math.round(n * 1.8 ** stufeVon(k))]));
+const upPreis = k => Object.fromEntries(Object.entries(UPGRADES[k].k).map(([r, n]) => [r, Math.round(n * 1.5 ** stufeVon(k))]));
 function kaufe(k) {
   const p = upPreis(k);
   if (stufeVon(k) >= UPGRADES[k].max || !reicht(p)) return;
@@ -37,18 +37,18 @@ const WERKZEUG_VON = {baum:"aexte", reisig:"aexte", fels:"hacken", gold:"hacken"
 const sammelZeit = d => 4.2 * (d.art === "fischerhuette" ? 1.8 : 1) * (besetzt("werkbank") ? .85 : 1) / stadtTempo() / ((1 + .15 * stufeVon(WERKZEUG_VON[d.art])) * tempoFunken() * (1 + .1 * epoche())) * (d.art === "steinmine" || d.art === "goldmine" ? 1.5 : 1);
 
 /* Neue Bewohner werden im Haus ausgebildet. */
-const AUSBILDZEIT = 25;
+const ausbildZeit = () => 8 / (1 + .2 * stufeVon("lehre")) / (1 + .3 * pow("brut"));
 const wartende = () => S.dinge.reduce((n, d) => n + (d.warten || 0), 0);
-const ausbildKosten = () => ({essen:40 + 10 * Math.max(0, S.leute.length + wartende() - 3)});
+const ausbildKosten = () => ({essen:15 + 2 * Math.max(0, S.leute.length + wartende() - 3)});
 function ausbilden(d) {
   const k = ausbildKosten();
   if (S.leute.length + wartende() >= betten()) return melde("Kein Bett frei: Baue ein Haus oder baue eines aus.");
-  if ((d.warten || 0) >= 3 || !reicht(k)) return;
+  if ((d.warten || 0) >= 20 || !reicht(k)) return;
   zahle(k); d.warten = (d.warten || 0) + 1; sichern();
 }
 function ausbildungSchritt(dt) {
   for (const d of S.dinge) if (d.art === "huette" && d.warten) {
-    if ((d.lernt = (d.lernt || 0) + dt) < AUSBILDZEIT) continue;
+    if ((d.lernt = (d.lernt || 0) + dt) < ausbildZeit()) continue;
     const platz = [[0,2],[1,2],[-1,0],[-1,1],[2,0],[2,1],[0,-1],[1,-1],[-1,-1],[2,2]].map(([a, b]) => [d.x + a, d.y + b]).find(([x, y]) => begehbar(x, y)) || [MITTE, MITTE + 2];
     d.lernt = 0; d.warten--; neuerBewohner(platz[0], platz[1], null); melde(`${S.leute.at(-1).name} ist jetzt dabei.`); sichern();
   }

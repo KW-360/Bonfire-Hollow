@@ -47,7 +47,7 @@ function laubbaum(name, farben, saat) {
     form(verlauf(-10, 0, 10, 0, "#8a5c34", "#4a2f18"), () => { g.moveTo(-12, 2); g.quadraticCurveTo(-5, -8, -6, -52); g.lineTo(6, -52); g.quadraticCurveTo(5, -8, 13, 2); g.quadraticCurveTo(0, -4, -12, 2); });
     for (const [x, y, r] of [[-27,-62,29],[27,-64,28],[0,-54,31],[-16,-92,30],[18,-94,27],[0,-114,25]]) {
       oval(x, y, r, r * .92, rund(x - r * .35, y - r * .4, r * 1.5, farben[2], farben[1], farben[0]));
-      for (let i = 0; i < 14; i++) { const a = 3.3 + z() * 2.3, d = (.25 + z() * .65) * r; oval(x + Math.cos(a) * d, y + Math.sin(a) * d, 3.6, 2.4, farben[3] + "aa", z() * 2 - 1); }
+      for (let i = 0; i < 46; i++) { const a = z() * 6.283, d = Math.sqrt(z()) * r; oval(x + Math.cos(a) * d, y + Math.sin(a) * d * .9, 3.4, 2.1, (Math.cos(a - 4) > .2 ? farben[3] : farben[0]) + "99", z() * 3); }
     }
   });
 }
@@ -113,22 +113,24 @@ function stueck(sx, sy) {
   const x0 = (sx - sy - 1) * STUECK * HB, y0 = (sx + sy) * STUECK * HH - HH, w = 2 * STUECK * HB, h = 2 * STUECK * HH;
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   g = c.getContext("2d"); g.translate(-x0, -y0);
-  g.fillStyle = "#86b84c"; g.fillRect(x0, y0, w, h);
+  g.fillStyle = "#6d8c45"; g.fillRect(x0, y0, w, h);
   for (let y = sy * STUECK - 5; y < sy * STUECK + STUECK + 5; y++) for (let x = sx * STUECK - 5; x < sx * STUECK + STUECK + 5; x++) { const b = biom(x, y); if (b) { const [u, v] = iso(x, y); oval(u + (wuerfel(x, y, 8) - .5) * 24, v, 58, 30, BIOME[b].boden); } }
   // Weiche Flecken, auch von den Nachbarkacheln, damit keine Kanten entstehen.
   const von = [sx * STUECK - 4, sy * STUECK - 4];
   for (let y = von[1]; y < von[1] + STUECK + 8; y++) for (let x = von[0]; x < von[0] + STUECK + 8; x++) {
     const [u, v] = iso(x, y);
-    if (wuerfel(x, y) < .3) { const r = 40 + wuerfel(x, y, 4) * 80; g.save(); g.translate(u, v); g.scale(1, .55); oval(0, 0, r, r, rund(0, 0, r, ["#a4d25c77","#6c9c3a77","#bade6466","#5f933866"][Math.floor(wuerfel(x, y, 5) * 4)], "#86b84c00")); g.restore(); }
+    if (wuerfel(x, y) < .3) { const r = 40 + wuerfel(x, y, 4) * 80; g.save(); g.translate(u, v); g.scale(1, .55); oval(0, 0, r, r, rund(0, 0, r, ["#86a04c88","#4f6b2eaa","#9a9255aa","#6a5a3688"][Math.floor(wuerfel(x, y, 5) * 4)], "#6d8c4500")); g.restore(); }
   }
   for (let y = von[1]; y < von[1] + STUECK + 8; y++) for (let x = von[0]; x < von[0] + STUECK + 8; x++) {
     const [u, v] = iso(x, y);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       const a = u + (wuerfel(x, y, 10 + i) - .5) * 70, b = v + (wuerfel(x, y, 20 + i) - .5) * 34;
       const bb = biom(x, y);
-      for (let k = -1; k <= 1; k++) linie(bb ? BIOME[bb].halm : k ? "#679a37" : "#a9d262", 1.6, [a + k * 2, b], [a + k * 5, b - 7 - wuerfel(x, y, 30 + i) * 4]);
+      for (let k = -1; k <= 1; k++) linie(bb ? BIOME[bb].halm : k ? "#4d6a2c" : "#93aa5a", 1.3, [a + k * 2, b], [a + k * 4, b - 4 - wuerfel(x, y, 30 + i) * 4]);
     }
-    if (wuerfel(x, y, 6) < .07 && !biom(x, y)) { const f = ["#fff6e8","#ffd23f","#ff8fa3","#c9a0ff","#ff6b4a"][Math.floor(wuerfel(x, y, 7) * 5)];
+    for (let i = 0; i < 14; i++) { const a = u + (wuerfel(x, y, 60 + i) - .5) * 80, b = v + (wuerfel(x, y, 80 + i) - .5) * 40, s = wuerfel(x, y, 100 + i); g.fillStyle = s < .5 ? "rgba(30,24,10,.2)" : s < .85 ? "rgba(230,220,170,.14)" : "rgba(110,88,58,.55)"; g.fillRect(a, b, 1.5 + s * 2.5, 1 + s); }
+    if (wuerfel(x, y, 120) < .08) { const a = u + (wuerfel(x, y, 121) - .5) * 50, b = v + (wuerfel(x, y, 122) - .5) * 24; oval(a + 1, b + 1.5, 5, 3, "#0003"); oval(a, b, 4.5, 3, "#8d8a7e"); oval(a - 1, b - 1, 2, 1.2, "#b9b5a6"); }
+    if (wuerfel(x, y, 6) < .025 && !biom(x, y)) { const f = ["#fff6e8","#ffd23f","#ff8fa3","#c9a0ff","#ff6b4a"][Math.floor(wuerfel(x, y, 7) * 5)];
       for (let k = 0; k < 4; k++) { const a = u + (wuerfel(x, y, 40 + k) - .5) * 34, b = v + (wuerfel(x, y, 50 + k) - .5) * 16; for (let p = 0; p < 5; p++) oval(a + Math.cos(p * 1.26) * 2.6, b + Math.sin(p * 1.26) * 2, 2, 1.8, f); oval(a, b, 1.4, 1.4, "#f2a81d"); } }
   }
   g = g0; s = {c, x0, y0};
@@ -332,14 +334,14 @@ function figur(l, i, pose, ph, hieb) {
   if (l.held && S.held && l.beruf !== "wache") maleFrisur(k);
   const hand = arm(0, col, true);
   if (pose === "trommeln") { oval(13, -8, 8, 4, "#e0c9a0"); linie("#8a5a32", 9, [13, -7], [13, 0]); }
-  if (l.flamme || l.beruf === "wache" && nacht > .5 && l.fackel > 0 && pose !== "liegen") {
-    const f = (Math.sin(t * 11 + i) * 2 + 10) * (l.flamme ? 1 : .5 + l.fackel / 200);
+  if (l.flamme || l.fackelt && (pose === "gehen" || pose === "stehen" || pose === "schreck")) {
+    const f = (Math.sin(t * 11 + i) * 2 + 10) * (l.flamme ? 1 : .75);
     linie("#7a5533", 3.4, [hand[0]-1, hand[1]+8], [hand[0]+5, hand[1]-18]); oval(hand[0]+6, hand[1]-24, 6, f, "#ff7a1f"); oval(hand[0]+6, hand[1]-22, 3.2, f * .5, "#ffe08a");
   }
   if ((l.beruf === "wache" || l.held) && l.bogen && pose !== "liegen") { g.strokeStyle = "#8a5a32"; g.lineWidth = 3; g.beginPath(); g.arc(hand[0] - 2, hand[1] - 4, 17, -1.25, 1.25); g.stroke(); linie("#eee", 1, [hand[0] + 3.5, hand[1] - 20], [hand[0] + 3.5, hand[1] + 12]); }
   if (l.beruf === "wache" && pose !== "liegen") {
     oval(k[0], k[1] - 7, 10, 6, "#8d9298"); poly("#8d9298", [k[0]-4, k[1]-11], [k[0], k[1]-18], [k[0]+4, k[1]-11]);
-    if (!l.bogen && !(nacht > .5 && l.fackel > 0)) { linie("#7a5533", 2.6, [hand[0]+2, hand[1]+14], [hand[0]+2, hand[1]-30]); poly("#d5d9dd", [hand[0]-1.5, hand[1]-29], [hand[0]+2, hand[1]-39], [hand[0]+5.5, hand[1]-29]); }
+    if (!l.bogen && !l.fackelt) { linie("#7a5533", 2.6, [hand[0]+2, hand[1]+14], [hand[0]+2, hand[1]-30]); poly("#d5d9dd", [hand[0]-1.5, hand[1]-29], [hand[0]+2, hand[1]-39], [hand[0]+5.5, hand[1]-29]); }
   }
   if (werkzeug) {
     const [a, b] = arme[0], r = a + b + misch(.55, .95, hieb), spitze = bein(...hand, r, 19);
@@ -433,7 +435,8 @@ function maleGetier() {
 }
 
 /* ---------- Tag, Nacht und Licht ---------- */
-function nachtWert() { const z = (S.zeit || 0) % 290; return z < 150 ? 0 : z < 175 ? (z - 150) / 25 : z < 265 ? 1 : (290 - z) / 25; }
+const nachtWert = () => 0;       // Für die Bewohner ist immer Arbeitszeit; dunkel ist es nur fürs Auge.
+let dunkelheit = .62;
 const mischfarbe = (a, b, k) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k))})`;
 function maleLicht() {
   const fx = W / licht.width, fy = H / licht.height;
@@ -449,15 +452,17 @@ function maleLicht() {
   };
   const innen = mischfarbe([255,255,255], [255,232,196], nacht), aussen = mischfarbe([255,255,255], [150,104,100], nacht);
   fleck(MITTE, MITTE, radius() + Math.sin(t * 7) * .08, innen, aussen);
-  for (const d of LEUCHTEN) fleck(d.x, d.y, 6, innen, aussen);
-  for (const d of SCHALEN) fleck(d.x, d.y, 2.6, innen, aussen);
-  for (const l of S.leute) if (l.beruf === "wache" && l.fackel > 0 && nacht > .3 && !drinnen(l)) fleck(l.x, l.y, 1.2 + l.fackel / 80, innen, aussen);
+  const sicht = (x, y) => { const [a, b] = schirm(x, y); return a > -300 && a < W + 300 && b > -300 && b < H + 300; };
+  for (const d of LICHTER) if (sicht(d.x, d.y)) fleck(d.x, d.y, d.r, innen, aussen);
+  let fackeln = 0;
+  for (const u of [...(S.armee || []), ...S.leute]) if (!drinnen(u) && sicht(u.x, u.y) && fackeln++ < 40) fleck(u.x, u.y, 1.6, innen, aussen);
   g.save(); g.globalCompositeOperation = "multiply"; g.drawImage(licht, 0, 0, W, H); g.restore();
 }
 function schein(px, py, r, farbe) { g.fillStyle = rund(px, py, r, farbe, "rgba(0,0,0,0)"); g.fillRect(px - r, py - r, 2 * r, 2 * r); }
 
 function zeichne(jetzt) {
-  t = uhr = jetzt; nacht = nachtWert();
+  t = uhr = jetzt; dunkelheit += ((imAlarm() ? .9 : .62) - dunkelheit) * .02; nacht = dunkelheit;
+  if (!LICHTER.length) lichtNeu();
   if (bodenSaat !== S.saat) neuerBoden();
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   g.fillStyle = "#4a6e2c"; g.fillRect(0, 0, W, H);
@@ -478,6 +483,7 @@ function zeichne(jetzt) {
   for (const m of feinde()) if (im(m.x, m.y)) liste.push({k:m.x + m.y + (m.art === "schuetze" ? .8 : 0), m, x:m.x, y:m.y});
   for (const h of S.tiere) if (im(h.x, h.y)) liste.push({k:h.x + h.y, h, x:h.x, y:h.y});
   S.leute.forEach((l, i) => liste.push({k:l.x + l.y, l, i, x:l.x, y:l.y}));
+  for (const s of S.armee || []) if (im(s.x, s.y)) liste.push({k:s.x + s.y, soldat:s, x:s.x, y:s.y});
   for (const e of effekte) if (e.art === "fall" && t - e.t0 < DAUER.fall) liste.push({k:e.x + e.y + .01, sturz:e, x:e.x, y:e.y});
   liste.sort((a, b) => a.k - b.k);
   wichtig = [[fu, fv], ...S.leute.map(l => iso(l.x, l.y)), ...nahe.filter(d => ["beet","bau","wasser",...GEBAEUDE].includes(d.art)).map(d => iso(...mitte(d)))];
@@ -490,6 +496,7 @@ function zeichne(jetzt) {
     else if (e.sturz) { const p = klemm((t - e.sturz.t0) / 1.1); maleBaum({x:e.x, y:e.y}, u, v, e.sturz.seite * 1.5 * p ** 2.4, 1 - klemm((t - e.sturz.t0 - 1.1) / .5)); }
     else if (e.haendler) maleHaendler(u, v); else if (e.m) maleFeind(e.m, u, v);
     else if (e.h) maleTier(e.h, u, v);
+    else if (e.soldat) maleSoldat(e.soldat, u, v);
     else maleMensch(e.l, e.i, u, v);
   }
   maleEffekte(); maleGetier();
@@ -503,7 +510,7 @@ function zeichne(jetzt) {
   const [px, py] = schirm(MITTE, MITTE), st = (.4 + .6 * klemm(S.glut / 60)) * (1 + Math.sin(t * 11) * .03);
   schein(px, py - 40 * kam.z, (170 + 40 * S.stufe) * kam.z * st, `rgba(255,122,28,${.16 + .2 * nacht})`);
   if (nacht > .1) {
-    for (const l of S.leute) if (l.beruf === "wache" && l.fackel > 0 && !drinnen(l)) { const [a, b] = schirm(l.x, l.y); schein(a, b - 24 * kam.z, 80 * kam.z, `rgba(255,150,50,${.5 * nacht})`); }
+    for (const l of [...S.leute, ...(S.armee || [])]) if (!drinnen(l)) { const [a, b] = schirm(l.x, l.y); schein(a, b - 24 * kam.z, 44 * kam.z, `rgba(255,150,50,${.3 * nacht})`); }
     maleAugen();
     for (const d of S.dinge) {
       if (d.art === "leuchtfeuer" && d.an) { const [a, b] = schirm(d.x, d.y); schein(a, b - 50 * kam.z, 130 * kam.z, `rgba(255,140,40,${.5 * nacht})`); }

@@ -1,7 +1,7 @@
 "use strict";
 /* ---------- Lager: Leute liefern dort ab, du tippst sie an und sammelst ein ---------- */
 const SPEICHER = {holzlager:["holz"], kornspeicher:["essen"], erzlager:["stein","gold"]};
-const KAP = 100;
+const KAP = Infinity;
 Object.assign(BAUTEN, {
   holzlager:{name:"Holzlager",bild:"🪵",holz:20,stein:0,dauer:10,g:2,hilfe:"Holz abholen"},
   kornspeicher:{name:"Speicher",bild:"🧺",holz:25,stein:5,dauer:12,g:2,hilfe:"Essen abholen"},
@@ -19,7 +19,8 @@ const lagerVoll = l => { const d = l.last && speicherFuer(l); return !!d && fuel
 function leere(d) {
   if (!fuellung(d)) return false;
   const text = inhaltText(d);
-  for (const [k, n] of Object.entries(d.inhalt)) S[k] += Math.round(n * (hatSchatz("krone") ? 1.2 : 1));
+  const [fx, fy] = mitte(d);
+  for (const [k, n] of Object.entries(d.inhalt)) if (n) { S[k] += Math.round(n * (hatSchatz("krone") ? 1.2 : 1)); fliege(k, n, fx, fy); }
   d.inhalt = {};
   const [x, y] = mitte(d); effekt({art:"text", x, y, text:"+" + text}); ton("schatz"); melde("Eingesammelt: " + text); sichern();
   return true;

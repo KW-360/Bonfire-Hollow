@@ -53,6 +53,7 @@ function stadtSchritt(dt) {
     if ((d.takt = (d.takt || 0) + dt * n) < l[0]) continue;
     d.takt = 0;
     const was = l[1]();
+    for (const k in was) if (k !== "xp") was[k] = Math.round(was[k] * (1 + .2 * stufeVon("werke")) * ertrag(k));
     for (const [k, v] of Object.entries(was)) { if (k === "essen") liefere(d.art === "imkerei" ? "Honig" : "Trauben", v); else S[k] += v; }
     effekt({art:"text", x:d.x, y:d.y, text:Object.entries(was).map(([k, v]) => `+${v} ${WARENBILD[k]}`).join(" ")});
   }
@@ -74,14 +75,14 @@ const istHeld = l => !!l.held && !!S.held;
 const heldKlasse = l => istHeld(l) ? S.held.klasse : null;
 const kaempfer = l => ["krieger","jaegerin"].includes(heldKlasse(l));
 const heldStufe = () => 1 + Math.floor(Math.sqrt((S.held?.xp || 0) / 12));
-const heldLeben = l => istHeld(l) ? (S.held.klasse === "krieger" ? 60 : 20) + 10 * heldStufe() : 0;
-const heldSchaden = l => istHeld(l) ? (S.held.klasse === "krieger" ? 2 : 1.3) * (1 + .12 * (heldStufe() - 1)) : 1;
+const heldLeben = l => istHeld(l) ? Math.round(((S.held.klasse === "krieger" ? 220 : 150) + 20 * heldStufe() + 80 * stufeVon("heldleben")) * (1 + .4 * pow("held"))) : 0;
+const heldSchaden = l => istHeld(l) ? (S.held.klasse === "krieger" ? 6 : 4) * (1 + .15 * (heldStufe() - 1)) * (1 + .25 * stufeVon("heldkraft")) * (1 + .4 * pow("held")) : 1;
 const heldTempo = l => istHeld(l) ? (S.held.klasse === "kundschafter" ? 1.4 : 1.05) + .02 * (heldStufe() - 1) : 1;
 function heldErfahrung(n) {
   const vor = heldStufe(); S.held.xp = (S.held.xp || 0) + n;
   if (heldStufe() > vor) { melde(`⭐ ${S.held.name} erreicht Stufe ${heldStufe()}!`); ton("schatz"); }
 }
-let heldUhr = 0;
+let heldUhr = 0, heldHieb = 0;
 function heldSchritt(dt) {
   if (!S.held || S.start) return;
   let h = S.leute.find(l => l.held);
@@ -91,6 +92,9 @@ function heldSchritt(dt) {
     Object.assign(h, {held:true, name:S.held.name, jahre:22, bogen:S.held.klasse === "jaegerin", leben:undefined});
   }
   if (h.ko) return;
+  // Der Held schlägt um sich und heilt von selbst.
+  h.leben = Math.min(maxLeben(h), (h.leben ?? maxLeben(h)) + dt * 4);
+  if ((heldHieb += dt) > 1.1) { heldHieb = 0; const nah = feinde().filter(m => Math.hypot(m.x - h.x, m.y - h.y) < 2.2); if (nah.length) { effekt({art:"staub", x:h.x, y:h.y, g:.9}); for (const m of nah) triff(m, heldSchaden(h) * .6 * kraft(), h); } }
   if (h.tun && (heldUhr += dt) > 12) { heldUhr = 0; heldErfahrung(1); }
 }
 // Der Held stirbt nicht: er fällt um und steht am nächsten Morgen am Feuer wieder auf.

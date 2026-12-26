@@ -29,12 +29,12 @@ function schliesseBlaetter() { $("haus").hidden = true; hausDing = null; }
 const raeumbar = d => !!d && (d.art === "stumpf" || d.art === "reisig" || d.art === "grab");
 const nahWasser = (x, y) => S.dinge.some(d => d.art === "wasser" && Math.hypot(d.x - x, d.y - y) <= 3.6);
 // Passt das Gebäude mit seiner Grundfläche hierhin?
-const frei = (x, y, art) => minenOrt(x, y, art) && felder(x, y, BAUTEN[art].g).every(([a, b]) => (art !== "fischerhuette" || nahWasser(x, y)) && a >= 0 && b >= 0 && a < N && b < N && (art === "leuchtfeuer" ? amRand(a, b) : imLicht(a, b)) && (!belegt(a, b) || raeumbar(dingBei(a, b))) && !gebauterWeg(a, b) && !(BAUTEN[art].g > 1 && Math.hypot(a - MITTE, b - MITTE) < 2.2));
+const frei = (x, y, art) => minenOrt(x, y, art) && felder(x, y, BAUTEN[art].g).every(([a, b]) => (art !== "fischerhuette" || nahWasser(x, y)) && a >= 0 && b >= 0 && a < N && b < N && amRand(a, b) && (!belegt(a, b) || raeumbar(dingBei(a, b))) && !gebauterWeg(a, b) && !(BAUTEN[art].g > 1 && Math.hypot(a - MITTE, b - MITTE) < 2.2));
 const kann = k => reicht(BAUTEN[k]);
 function warumNicht() {
   const b = BAUTEN[wahl], {x, y} = plan;
   if (!S.start && !kann(wahl)) return "Dafür fehlt noch Material: " + preis(b);
-  if (felder(x, y, b.g).some(([a, c]) => !(wahl === "leuchtfeuer" ? amRand(a, c) : imLicht(a, c)))) return "Dort ist es zu dunkel.";
+  if (felder(x, y, b.g).some(([a, c]) => !amRand(a, c))) return "Dort ist es zu dunkel.";
   if (!minenOrt(x, y, wahl)) return wahl === "steinmine" ? "Die Steinmine muss neben Felsen stehen." : "Die Goldmine muss neben Gold stehen.";
   if (wahl === "fischerhuette" && !nahWasser(x, y)) return "Die Fischerhütte muss direkt ans Wasser.";
   return frei(x, y, wahl) ? "" : "Da ist nicht genug Platz.";
@@ -72,7 +72,7 @@ function baue() {
   for (const [a, c] of stellen) { const d = dingBei(a, c); if (raeumbar(d)) { if (d.art === "reisig") S.holz += d.menge; nimm(d); } }
   const neu = {art:"bau", was:wahl, x, y, ruhe:0, fort:0, material:false, ...(wahl === "huette" && {stil:Math.floor(Math.random() * 6)})};
   if (wahl !== "beet" && sperrtEin(neu)) return melde("Dort würdest du jemandem den Weg versperren.");
-  zahle(b); lege(neu);
+  zahle(b); lege(neu); ton("bau");
   for (const [a, c] of stellen) delete S.pfad[nr(a, c)];
   holeBauer(x, y);
   brichAb(); anzeige(); sichern();
@@ -114,7 +114,8 @@ function wacheEinteilen(richtung) {
 function hausKnoepfe(d) {
   if (d === "haendler") return haendlerKnoepfe();
   const liste = [];
-  if (MAUERLEBEN[d.art]) return [{text:"🔨 Abreißen<small>Platz wieder frei</small>", tun:() => { nimm(d); schliesseBlaetter(); sichern(); }}];
+  const abriss = () => ({id:"h-weg", text:abrissWahl === d ? "❗ Wirklich abreißen?<small>noch einmal tippen</small>" : `🗑️ Abreißen<small>${preis(abrissWert(d)) || "Platz frei"}</small>`, klasse:"weg", tun:() => reisseAb(d)});
+  if (MAUERLEBEN[d.art]) return [{text:"🔨 Sofort abreißen<small>Platz wieder frei</small>", tun:() => { nimm(d); schliesseBlaetter(); sichern(); }}];
   if (PLATZ[d.art]) {
     const n = arbeiter(d).length;
     liste.push({id:"h-rein", text:`👤 Arbeiter einsetzen<small>${n} von ${PLATZ[d.art]}</small>`, klasse:"gut", aus:n >= PLATZ[d.art], tun:() => stelleArbeiter(d, 1)});
@@ -132,9 +133,9 @@ function hausKnoepfe(d) {
   if (d.art === "huette" && HAUS[d.stufe + 1]) { const n = HAUS[d.stufe + 1]; liste.push({text:`⬆️ Ausbauen: ${n.name}<small>${preis(n)} · ${n.betten} Betten</small>`, aus:!reicht(n), tun:() => { if (hausAusbauen(d)) { holeBauer(d.x, d.y); schliesseBlaetter(); sichern(); } }}); }
   if (d.art === "huette") {
     const k = ausbildKosten(), voll = S.leute.length + wartende() >= betten(), n = (d.warten || 0);
-    liste.unshift({id:"h-neu", text:`🧑 Neuer Bewohner<small>${n ? `${n} unterwegs · ${Math.floor(100 * (d.lernt || 0) / AUSBILDZEIT)} %` : voll ? "kein Bett frei" : preis(k) + " · " + AUSBILDZEIT + " Sek."}</small>`, klasse:"gut", aus:voll || n >= 3 || !reicht(k), tun:() => ausbilden(d)});
+    liste.unshift({id:"h-neu", text:`🧑 Neuer Bewohner<small>${n ? `${n} unterwegs · ${Math.floor(100 * (d.lernt || 0) / ausbildZeit())} %` : voll ? "kein Bett frei" : preis(k)}</small>`, klasse:"gut", aus:voll || n >= 20 || !reicht(k), tun:() => ausbilden(d)});
   }
-  for (const [k, u] of Object.entries(UPGRADES)) if (u.ort === d.art) {
+  for (const [k, u] of Object.entries(UPGRADES)) if (u.ort === d.art && !u.reiter) {
     const stufe = stufeVon(k), n = upPreis(k);
     liste.push({id:"h-" + k, text:stufe >= u.max ? `${u.bild} ${u.name} ${stufe}<small>höchste Stufe</small>` : `${u.bild} ${u.name} ${stufe + 1}<small>${preis(n)} · ${u.hilfe}</small>`, aus:stufe >= u.max || !reicht(n), tun:() => kaufe(k)});
   }
@@ -148,12 +149,14 @@ function hausKnoepfe(d) {
     if (n) liste.push({text:"Wache entlassen<small>wird wieder frei</small>", tun:() => wacheEinteilen(-1)});
   }
   if (d.art !== "brunnen" && d.art !== "leuchtfeuer" && !SPEICHER[d.art] && PLAETZE[innenName(d)]) liste.push({text:"👀 Hineinschauen<small>wer ist drin?</small>", tun:() => { schliesseBlaetter(); oeffne(d); }});
+  if (d.art === "huette") liste.splice(1, 0, {id:"h-neu5", text:`👨‍👩‍👧‍👦 Fünf auf einmal<small>${preis({essen:5 * ausbildKosten().essen})}</small>`, aus:S.leute.length + wartende() >= betten() || !reicht(ausbildKosten()), tun:() => { for (let i = 0; i < 5; i++) ausbilden(d); }});
+  if (GEBAEUDE.includes(d.art) && !ORTE.includes(d.art) || d.art === "bau") liste.push(abriss());
   return liste;
 }
 function zeigeHaus() {
   const d = hausDing; if (!d) return;
-  $("h-name").textContent = d === "haendler" ? "🛒 Fahrender Händler" : d === "feuer" ? `🔥 Lagerfeuer · Stufe ${S.stufe}` : d.art === "huette" ? `🏠 ${HAUS[d.stufe].name}` : `${BAUTEN[d.art].bild} ${BAUTEN[d.art].name}`;
-  $("h-text").textContent = TEXTE_STADT[d.art] ? TEXTE_STADT[d.art] : d === "haendler" ? "„Gute Ware, faire Preise.“ Er bleibt nicht lange." : d === "feuer" ? `${EPOCHEN[epoche()].name}. Je größer das Feuer, desto mehr Land liegt im Licht.` + (S.schaetze?.length ? " Schätze: " + S.schaetze.map(k => SCHAETZE[k]).join(" · ") : "") : d.art === "stall" ? stallText(d) : SPEICHER[d.art] ? `${fuellung(d)} von ${KAP} gelagert. Sobald hier etwas liegt, tippe darauf zum Einsammeln.` : TEXTE[d.art] || "";
+  $("h-name").textContent = d === "haendler" ? "🛒 Fahrender Händler" : d === "feuer" ? `🔥 Lagerfeuer · Stufe ${S.stufe}` : d.art === "bau" ? `🚧 Baustelle: ${BAUTEN[d.was].name}` : d.art === "huette" ? `🏠 ${HAUS[d.stufe].name}` : `${BAUTEN[d.art].bild} ${BAUTEN[d.art].name}`;
+  $("h-text").textContent = TEXTE_STADT[d.art] ? TEXTE_STADT[d.art] : d === "haendler" ? "„Gute Ware, faire Preise.“ Er bleibt nicht lange." : d === "feuer" ? `${EPOCHEN[epoche()].name}. Je größer das Feuer, desto mehr Land liegt im Licht.` + (S.schaetze?.length ? " Schätze: " + S.schaetze.map(k => SCHAETZE[k]).join(" · ") : "") : d.art === "stall" ? stallText(d) : SPEICHER[d.art] ? `${Math.floor(fuellung(d))} gelagert, unbegrenzt Platz. Sobald hier etwas liegt, tippe darauf zum Einsammeln.` : TEXTE[d.art] || "";
   const liste = hausKnoepfe(d), schluessel = JSON.stringify([d === "haendler" ? "h" : d === "feuer" ? "f" : d.x + "," + d.y, liste.map(k => [k.text, !!k.aus])]);
   if ($("h-knoepfe").dataset.stand === schluessel) return;
   $("h-knoepfe").dataset.stand = schluessel;
@@ -196,10 +199,11 @@ function anzeige() {
   }
   $("leute").textContent = `${S.leute.length}/${betten()}`; $("glut").textContent = Math.round(Math.min(100, S.glut)) + " %";
   const ohne = freie().length, offen = !!gewaehlt || !$("haus").hidden;
-  $("baumenue").hidden = !!(S.start || wahl || offen);
+  zeigeMenue();
   setze$("frei", `💤<small>${ohne} frei</small>`); $("frei").hidden = !ohne || offen;
   const z = (S.zeit || 0) % 290, rest = Math.max(0, Math.ceil(150 - z)), tag = Math.floor((S.zeit || 0) / 290) + 1;
-  setze$("uhr", nacht > .5 ? "🌙 Nacht" : `☀️ Tag ${tag} <small>${rest ? "Nacht in " + Math.floor(rest / 60) + ":" + String(rest % 60).padStart(2, "0") : "es dämmert"}</small>`);
+  const w = welle(), rest_ = Math.max(0, Math.ceil(w.in));
+  setze$("uhr", w.aktiv ? `⚔️ ${w.aktiv.boss ? "Bosswelle " + w.aktiv.boss : "Welle " + w.nr} <small>${w.aktiv.rest + MONSTER.filter(m => !m.raub).length} Gegner</small>` : `👹 Welle ${w.nr + 1} <small>in ${Math.floor(rest_ / 60)}:${String(rest_ % 60).padStart(2, "0")}</small>`);
   if (!$("baumenue").hidden) for (const k of GRUPPEN[reiter]) $("b-" + k).style.opacity = kann(k) ? 1 : .5;
   zeigeAuswahl(); zeigeHaus(); zeigeAufgabe();
 }
@@ -248,7 +252,7 @@ function befiehl(x, y) {
   }
   const feuer = Math.hypot(x - MITTE, y - MITTE) < 1;
   const nurWachen = gewaehlte.every(l => l.beruf === "wache") && !d;
-  if (!nurWachen && !imLicht(x, y) && !(d?.art === "bau" && d.was === "leuchtfeuer")) return melde("Dorthin traut sich niemand. Baue erst ein Leuchtfeuer in die Nähe.");
+  if (!nurWachen && !amRand(x, y)) return melde("Dorthin traut sich niemand. Baue erst ein Leuchtfeuer in die Nähe.");
   let text = "";
   if (gewaehlte.every(istKind)) return melde("Kinder arbeiten noch nicht.");
   for (const l of gewaehlte.filter(l => !istKind(l))) {
@@ -284,6 +288,7 @@ function anPunkt(px, py) {
 function tippe(px, py) {
   const [wx, wy] = welt(px, py);
   if (S.start) { startTippe(px, py); return; }
+  if (armeeBefehl) { armeeNach(Math.round(wx), Math.round(wy)); return anzeige(); }
   if (wahl) { setzeAuf(px, py); return anzeige(); }
   const blase = blaseBei(px, py);
   if (blase) { leere(blase); return anzeige(); }
@@ -296,15 +301,17 @@ function tippe(px, py) {
   const ruine = !unbekannt && ruineBei(px, py);
   if (ruine && !l) return tippeRuine(ruine);
   if (l) { waehle(l); return anzeige(); }
+  if (!gewaehlt && soldatBei(px, py)) { menue = "armee"; schliesseBlaetter(); return anzeige(); }
   const tier = tierBei(px, py);
   if (tier) { schickeJagen(tier); waehle(null); return anzeige(); }
   const haus = gebaeudeBei(px, py);
   if (haus && SPEICHER[haus.art]) { if (!leere(haus)) { waehle(null); oeffneHaus(haus); } return anzeige(); }
   const ziel = !unbekannt && dingBei(...welt(px, py + 30 * kam.z).map(Math.round));
-  if (ziel?.art === "nest" && !ziel.leer) { const f = S.feinde.find(f => f.nest === ziel.x * 1000 + ziel.y); if (f) return schickeAngriff(f); }
+  if (ziel?.art === "nest" && !ziel.leer && gewaehlt) { const f = S.feinde.find(f => f.nest === ziel.x * 1000 + ziel.y); if (f) return schickeAngriff(f); }
   if (ziel?.art === "dorf") return melde(ziel.leer ? "Hier ist niemand mehr." : "Ein verlassenes Dorf. Schicke eine Wache hin.");
   const wand = !gewaehlt && dingBei(Math.round(wx), Math.round(wy));
-  if (wand && MAUERLEBEN[wand.art]) { oeffneHaus(wand); return anzeige(); }
+  if (wand && (MAUERLEBEN[wand.art] || wand.art === "bau")) { oeffneHaus(wand); return anzeige(); }
+  if (!gewaehlt && menue) { menue = null; return anzeige(); }
   if (!gewaehlt) {
     const [fx, fy] = schirm(MITTE, MITTE);
     if (Math.hypot(px - fx, py - fy + 24 * kam.z) < 46 * kam.z) oeffneHaus("feuer");
@@ -365,10 +372,13 @@ function gebaeudeBei(px, py) {
 const tonKnopf = () => $("ton").textContent = stumm ? "🔇 Ton aus" : "🔊 Ton an";
 $("ton").onclick = () => { stumm = !stumm; try { localStorage.setItem("bonfire-hollow-stumm", stumm ? "1" : "0"); } catch {} tonKnopf(); };
 tonKnopf();
+const musikKnopf = () => $("musik").textContent = musikAn ? "🎵 Musik an" : "🎵 Musik aus";
+$("musik").onclick = () => { musikAn = !musikAn; try { localStorage.setItem("bonfire-hollow-musik", musikAn ? "1" : "0"); } catch {} musikKnopf(); };
+musikKnopf();
+$("aufgabe").onclick = () => $("aufgabe").classList.toggle("offen");
 $("menue").onclick = () => $("info").showModal();
 $("essen-knopf").onclick = () => melde(essenText());
 $("weiter").onclick = () => $("info").close();
-$("nacht").onclick = () => { if (S.start) return $("info").close(); S.zeit = Math.floor((S.zeit || 0) / 290) * 290 + 165; MONSTER.length = 0; spawnUhr = 6; $("info").close(); melde("Es wird Nacht …"); };
 $("neu").onclick = () => {
   if (!confirm("Wirklich neu beginnen? Dein Spielstand wird gelöscht.")) return;
   neuesSpiel(); schliesseBlaetter(); gewaehlte = []; gewaehlt = null; $("auswahl").hidden = true; sichern(); anzeige(); startText(); $("info").close();
@@ -379,10 +389,11 @@ function bild(ms) {
   const dt = Math.min(.1, (ms - alt) / 1000 || 0); alt = ms; uhr = ms / 1000;
   if (!S.held && !$("info").open && !$("held").open) zeigeHeldWahl();
   maleHeldBild();
-  if (!$("info").open && !$("held").open && !S.start) { schritt(dt); seitSichern += dt; }
+  if (S.wahlen > 0 && !S.start && !$("info").open && !$("held").open && !$("power").open) zeigePower();
+  if (!$("info").open && !$("held").open && !$("power").open && !S.start) { schritt(dt); seitSichern += dt; }
   if ((kartenUhr += dt) > .4) { kartenUhr = 0; maleKarte(); }
   if (seitSichern > 10) { seitSichern = 0; sichern(); }
-  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleZeiger(); } anzeige(); startText(); warneNacht(); zeichneInnen();
+  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleZeiger(); } anzeige(); startText(); zeichneInnen();
   requestAnimationFrame(bild);
 }
 addEventListener("resize", groesse);
@@ -393,7 +404,7 @@ $("laufen").onclick = () => { weiterlaufen = !weiterlaufen; try { localStorage.s
 laufKnopf();
 LANDNAMEN.forEach((name, k) => $("startland").append(knopf(name, () => springeZu(k))));
 const bekannt = laden();
-ergaenze(); neueDaecher(); nachholen();
+ergaenze(); neueDaecher(); veredleAlle(); nachholen(); lichtNeu();
 // Ältere Spielstände: freie Leute gleich in die Arbeitsgebäude setzen.
 if (!S.stellen) { S.stellen = true; for (const d of S.dinge) if (PLATZ[d.art]) { const l = freie()[0]; if (l) stelleEin(l, d); } }
 groesse(); if (S.start) beginneStart(); else zumLager(); zeigeKarten(); anzeige(); startText();

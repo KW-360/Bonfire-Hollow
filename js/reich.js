@@ -26,10 +26,10 @@ function epochenKnopf() {
   if (!n) return null;
   const da = fertigeBauten();
   return {id:"h-epoche", text:`🏰 ${n.name}<small>${preis(n.k)} · ${Math.min(da, n.bauten)}/${n.bauten} Gebäude</small>`, klasse:"gut", aus:da < n.bauten || !reicht(n.k), tun:() => {
-    zahle(n.k); S.epoche = epoche() + 1; neueDaecher(); ton("schatz"); effekt({art:"lodern", x:MITTE, y:MITTE}); zeigeKarten();
+    zahle(n.k); S.epoche = epoche() + 1; ton("sieg"); neueDaecher(); ton("schatz"); effekt({art:"lodern", x:MITTE, y:MITTE}); zeigeKarten();
     melde(`🏰 Die ${n.name} beginnt! Neue Gebäude, schnellere Arbeit, zähere Leute.`); sichern(); }};
 }
-function neueDaecher() { epochenDach = epoche() >= 2 ? ["#4f7396","#38546f"] : null; for (const male of Object.values(neuBild)) male(); }
+function neueDaecher() { epochenDach = epoche() >= 2 ? ["#4d6178","#313f50"] : null; for (const male of Object.values(neuBild)) male(); veredleAlle(); }
 // Wimpel zeigen, wie weit das Dorf ist.
 function maleWimpel(d, u, v) {
   if (!epoche() || !["huette","wachhaus","holzlager","kornspeicher","erzlager","lager"].includes(d.art)) return;

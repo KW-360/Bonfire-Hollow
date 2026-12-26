@@ -30,7 +30,7 @@ function nebelSchritt() {
   if (gesehenVon !== S) ladeNebel();
   let neu = decke(MITTE, MITTE, radius() + 7);
   for (const d of LEUCHTEN) neu = decke(d.x, d.y, 11) || neu;
-  for (const l of S.leute) neu = decke(l.x, l.y, l.beruf === "wache" ? 9 : 6) || neu;
+  for (const l of S.leute) neu = decke(l.x, l.y, l.held && S.held?.klasse === "kundschafter" ? 14 : l.beruf === "wache" ? 9 : 6) || neu;
   for (const d of S.dinge) if (ORTE.includes(d.art) && !d.entdeckt && erkundet(d.x, d.y)) { d.entdeckt = true; melde(`🧭 Entdeckt: ${d.art === "ruine" ? "eine Ruine" : d.art === "hoehle" ? "eine Höhle" : d.art === "dorf" ? "ein verlassenes Dorf" : "ein Monsternest"}!`); }
   if (neu) speichereNebel();
 }
@@ -72,7 +72,7 @@ function setzeOrte() {
 const nester = () => (S.feinde || []).filter(f => f.art === "nest").length;
 function nestZerstoert(z) {
   const d = S.dinge.find(d => d.art === "nest" && d.x * 1000 + d.y === z.nest); if (d) d.leer = true;
-  S.gold += 40; S.xp += 12; ton("schatz"); melde("🏆 Monsternest zerstört! +40 Gold. Die Nächte werden ruhiger.");
+  S.gold += 40; S.xp += 12; S.wahlen = (S.wahlen || 0) + 1; ton("schatz"); melde("🏆 Monsternest zerstört! +40 Gold. Die Nächte werden ruhiger.");
   if (!nester()) findeSchatz(); sichern();
 }
 function besucheDorf(d, wer) {
@@ -102,17 +102,12 @@ function maleHaendler(u, v) {
 }
 
 /* ----- Blutmond ----- */
-const blutNacht = () => nachtNr() % 4 === 2;
-let warBlut = null;
 function orteSchritt(dt) {
   if ((nebelUhr += dt) > .5 || gesehenVon !== S) { nebelUhr = 0; nebelSchritt(); }
   for (const d of S.dinge) if (d.art === "dorf" && !d.leer) { const l = S.leute.find(l => Math.hypot(l.x - d.x - .5, l.y - d.y - .5) < 4); if (l) besucheDorf(d, l); }
   const tag = Math.floor(S.zeit / 290), z = S.zeit % 290;
-  if (S.haendler && (S.zeit > S.haendler.bis || nachtWert() > .3)) { delete S.haendler; if (hausDing === "haendler") schliesseBlaetter(); }
+  if (S.haendler && S.zeit > S.haendler.bis) { delete S.haendler; if (hausDing === "haendler") schliesseBlaetter(); }
   if (tag % 2 === 1 && z > 30 && z < 60 && S.haendlerTag !== tag) { S.haendlerTag = tag; haendlerKommt(); }
-  if (blutNacht() && z > 60 && z < 80 && S.blutWarnung !== tag) { S.blutWarnung = tag; melde("🩸 Heute Nacht ist Blutmond. Holt Holz und bewaffnet euch!"); ton("heulen"); }
-  if (blutNacht() && z >= 180 && z < 260) S.blutAktiv = tag;
-  if (S.blutAktiv !== undefined && (tag > S.blutAktiv || z > 287)) { const lohn = 25 + 5 * S.blutAktiv; delete S.blutAktiv; S.gold += lohn; S.xp += 10; melde(`🌅 Blutmond überstanden! +${lohn} Gold.`); ton("schatz"); sichern(); }
 }
 
 /* ----- Direkt zum Sammeln schicken ----- */
@@ -120,7 +115,7 @@ function sammleLos(beruf) {
   const los = gewaehlte.filter(l => !istKind(l));
   if (!los.length) return melde("Kinder arbeiten noch nicht.");
   for (const l of los) { Object.assign(l, {beruf, tun:null, ort:null, pause:0, traegt:false, ohne:false}); if (l.last && l.last !== beruf) l.last = null; }
-  melde(`${los.length > 1 ? los.length + " Bewohner sammeln" : los[0].name + " sammelt"} jetzt ${BERUFE[beruf].name}.${nachtWert() > .5 ? " Nachts nur im Feuerschein." : ""}`);
+  melde(`${los.length > 1 ? los.length + " Bewohner sammeln" : los[0].name + " sammelt"} jetzt ${BERUFE[beruf].name}.${""}`);
   waehle(null); anzeige();
 }
 

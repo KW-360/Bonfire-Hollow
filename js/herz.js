@@ -51,7 +51,7 @@ function greifeMauer(m, d, dt) {
 function greifeFeuer(m, dt) {
   if ((m.schlag -= dt) > 0) return;
   const a = ART[m.art]; m.schlag = a.takt; m.stoss = .3;
-  S.glut = Math.max(0, S.glut - a.schaden * (a.glut || 1) * .3 * feuerSchutz() * (nachtNr() < 3 ? .5 : 1));
+  S.glut = Math.max(0, S.glut - a.schaden * (m.kraft || 1) * (a.glut || 1) * .09 * feuerSchutz());
   effekt({art:"splitter", x:MITTE, y:MITTE, was:"gold"}); ton("treffer");
   if (t - feuerAlarm > 12) { feuerAlarm = t; rot(); melde(`🔥 ${a.name} greift euer Feuer an!`); }
 }
@@ -60,68 +60,7 @@ function draenge(m, dt) {
   for (const o of MONSTER) {
     if (o === m) continue;
     const dx = m.x - o.x, dy = m.y - o.y, e = Math.hypot(dx, dy), platz = ART[m.art]?.riese || ART[o.art]?.riese ? 1.9 : 1.2;
-    if (e > 0 && e < platz) { m.x += dx / e * dt * .9; m.y += dy / e * dt * .9; }
-  }
-}
-function monsterSchritt(dt) {
-  if (uhr > schreckBis) $("schreck").classList.remove("da");
-  if (!dunkel()) { for (const m of MONSTER) effekt({art:"staub", x:m.x, y:m.y, g:.7}); MONSTER.length = 0; spawnUhr = 5; }
-  else {
-    const n = nachtNr(), mehr = Math.max(0, S.leute.length - 3), hoechstens = Math.min(34, 2 + Math.min(10, 2 * n) + mehr + (n >= 2 ? nester() : 0) + (blutNacht() ? 5 : 0));
-    if (S.themaNacht !== n || !S.thema) waehleThema(n);
-    if ((n % 5 === 4 || blutNacht() && n > 2) && S.riese !== n) { S.riese = n; const k = n % 2 ? "L" : "F"; rufeMonster(k, Math.random() * 6.283); ton("heulen"); melde(`👹 Der Boden bebt. ${ART[k].name} kommt!`); }
-    if ((spawnUhr -= dt) <= 0 && MONSTER.length < hoechstens) {
-      spawnUhr = (Math.max(2.5, 9 - n - mehr * .4) + Math.random() * 4) * (blutNacht() ? .55 : 1);
-      const w = Math.random() * 6.283, land = biom(Math.round(MITTE + Math.cos(w) * 14), Math.round(MITTE + Math.sin(w) * 14));
-      const topf = S.thema.flatMap(k => ART[k].biom && ART[k].biom === land ? [k, k, k] : [k]);
-      const k = topf[Math.floor(Math.random() * topf.length)];
-      for (let i = 0; i < (ART[k].rudel || 1); i++) rufeMonster(k, w + i * .08);
-    }
-    if ((heulUhr -= dt) <= 0) { heulUhr = 18 + Math.random() * 20; ton(Math.random() < .5 ? "heulen" : "knurren"); }
-  }
-  const wachen = S.leute.filter(l => l.beruf === "wache");
-  for (const m of MONSTER) {
-    const a = ART[m.art]; if (!a) continue;
-    m.weh -= dt; m.zurueck -= dt; m.stoss = (m.stoss || 0) - dt;
-    if (a.heiler && (m.heil = (m.heil || 0) + dt) > 3) { m.heil = 0; for (const o of MONSTER) if (o !== m && Math.hypot(o.x - m.x, o.y - m.y) < 4) o.leben = Math.min(o.max, o.leben + 1); }
-    // Solange das Feuer brennt, ist sicher, wer dicht daran sitzt: die Monster wollen die Flamme.
-    const [ziel, nah] = beute(m, a.glut ? 1.5 : 5.5, l => S.glut <= 0 || l.beruf === "wache" || Math.hypot(l.x - MITTE, l.y - MITTE) > 3.6), vom = Math.hypot(m.x - MITTE, m.y - MITTE), reich = a.riese ? 1.4 : .9;
-    if (a.riese && beschaedige(m, dt)) continue;
-    if (ziel && nah < reich && m.zurueck <= 0) {
-      if ((m.schlag -= dt) <= 0) { m.schlag = a.takt; m.stoss = .3; for (const l of a.rundum ? S.leute.filter(l => !drinnen(l) && Math.hypot(l.x - m.x, l.y - m.y) < 1.4) : [ziel]) { verletze(l, a.schaden * (l.beruf === "wache" ? .6 : 1), m); if (a.frost) l.frost = 4; } }
-      continue;
-    }
-    if (vom < (a.riese ? 3.4 : 2.7) && m.zurueck <= 0) { m.blick = MITTE - m.x - (MITTE - m.y) > 0 ? 1 : -1; greifeFeuer(m, dt); draenge(m, dt); continue; }
-    let dx = (ziel ? ziel.x : MITTE) - m.x, dy = (ziel ? ziel.y : MITTE) - m.y;
-    if (m.zurueck > 0) { dx = m.x - MITTE; dy = m.y - MITTE; }
-    let v = a.v * .85 * (imLicht(m.x, m.y) ? .75 : 1);
-    if (a.sturm && (ziel && nah < 4 || vom < 5)) v *= 1.8;
-    if (a.schleicher && !wachen.some(l => Math.hypot(l.x - m.x, l.y - m.y) < 6)) v *= 1.6;
-    const e = Math.hypot(dx, dy) || 1, nx = m.x + dx / e * v * dt, ny = m.y + dy / e * v * dt;
-    if (Math.abs(dx - dy) > .1) m.blick = dx - dy > 0 ? 1 : -1;
-    const d = !a.flug && !a.graeber && dingBei(Math.round(nx), Math.round(ny));
-    if (d && MAUERN.includes(d.art) && m.zurueck <= 0) { greifeMauer(m, d, dt); continue; }
-    if (d && MAUERN.includes(d.art)) continue;
-    m.x = nx; m.y = ny; draenge(m, dt);
-  }
-  // Die Flamme wehrt sich
-  if ((flammenUhr += dt) > 1.6) {
-    flammenUhr = 0;
-    const kraft = S.glut > 0 ? .25 * S.stufe + .5 * stufeVon("flamme") : 0;
-    for (const m of [...MONSTER]) {
-      const amFeuer = Math.hypot(m.x - MITTE, m.y - MITTE) < 3.5, anSchale = SCHALEN.some(d => Math.hypot(m.x - d.x, m.y - d.y) < 1.7);
-      if (kraft && amFeuer || anSchale) triff(m, amFeuer ? kraft : .5, {x:m.x, y:m.y});
-    }
-  }
-  for (const f of S.feinde || []) {
-    f.weh -= dt;
-    if (f.art === "nest") continue;
-    const [ziel, nah] = beute(f, f.art === "schuetze" ? 5 : 4.5);
-    if (f.art === "schuetze") { if (ziel && (f.schlag -= dt) <= 0) { f.schlag = ART.schuetze.takt; effekt({art:"pfeil", x:f.x, y:f.y, zx:ziel.x, zy:ziel.y}); ton("pfeil"); verletze(ziel, ART.schuetze.schaden, f); } continue; }
-    if (ziel && nah < .9) { schlage(f, ziel, dt); continue; }
-    const weg = Math.hypot(f.x - f.hx, f.y - f.hy), z = ziel && weg < 6 ? ziel : {x:f.hx, y:f.hy};
-    const e = Math.hypot(z.x - f.x, z.y - f.y);
-    if (e > .15) { f.x += (z.x - f.x) / e * ART[f.art].v * dt; f.y += (z.y - f.y) / e * ART[f.art].v * dt; }
+    if (e > 0 && e < platz) { const nx = m.x + dx / e * dt * .9, ny = m.y + dy / e * dt * .9; if (ART[m.art].flug || !hindernis(dingBei(Math.round(nx), Math.round(ny)))) { m.x = nx; m.y = ny; } }
   }
 }
 function maleBiest(m, u, v) {
@@ -174,8 +113,8 @@ function mauerFelder(p) {
 }
 function mauerPlatz(x, y, k) {
   const d = dingBei(x, y);
-  if (k === "weg") return imLicht(x, y) && !gebauterWeg(x, y) && !(x === MITTE && y === MITTE) && (!d || raeumbar(d));
-  if (Math.hypot(x - MITTE, y - MITTE) < 2.2 || !imLicht(x, y)) return false;
+  if (k === "weg") return amRand(x, y) && !gebauterWeg(x, y) && !(x === MITTE && y === MITTE) && (!d || raeumbar(d));
+  if (Math.hypot(x - MITTE, y - MITTE) < 2.2 || !amRand(x, y)) return false;
   return !d || raeumbar(d) || d.art !== k && (k === "tor" || k === "feuerschale" || k === "mauer") && (d.art === "palisade" || d.art === "mauer");
 }
 const mauerListe = () => (istMauer(wahl) ? mauerFelder(plan) : [[plan.x, plan.y]]).filter(([x, y]) => mauerPlatz(x, y, wahl));
@@ -191,10 +130,10 @@ function baueMauer() {
     for (const [x, y] of felder_) { S.pfad[nr(x, y)] = -1; effekt({art:"staub", x, y, g:.4}); }
     const [x, y] = felder_.at(-1); plan = {x, y, x2:x, y2:y, fertig:true}; anzeige(); return sichern();
   }
-  const liste = mauerListe(), alt = [], neu = liste.map(([x, y]) => ({art:wahl, x, y, ruhe:0, leben:MAUERLEBEN[wahl]}));
+  const liste = mauerListe(), alt = [], neu = liste.map(([x, y]) => ({art:wahl, x, y, ruhe:0}));
   for (const d of neu) { const o = dingBei(d.x, d.y); if (o) { alt.push(o); nimm(o); } lege(d); }
   if (sperrtAlles()) { for (const d of neu) nimm(d); alt.forEach(lege); return melde("So wäre jemand eingesperrt. Lass eine Lücke und setze dort ein Tor."); }
-  zahle(mauerKosten(neu.length)); for (const d of neu) { delete S.pfad[nr(d.x, d.y)]; effekt({art:"staub", x:d.x, y:d.y, g:.7}); }
+  zahle(mauerKosten(neu.length)); ton("bau"); for (const d of neu) { delete S.pfad[nr(d.x, d.y)]; effekt({art:"staub", x:d.x, y:d.y, g:.7}); }
   if (istMauer(wahl)) { const [x, y] = liste.at(-1); plan = {x, y, x2:x, y2:y, fertig:true}; } else brichAb();
   anzeige(); sichern();
 }
@@ -218,7 +157,7 @@ function maleMauerPlan() {
 function maleMauer(d, u, v) {
   const nachbarn = [[1,0],[-1,0],[0,1],[0,-1]].filter(([a, b]) => ["palisade","mauer","tor"].includes(dingBei(d.x + a, d.y + b)?.art)).map(([a, b]) => [(a - b) * HB / 2, (a + b) * HH / 2]);
   nachbarn.sort((p, q) => p[1] - q[1]);
-  const hinten = nachbarn.filter(p => p[1] < 0), vorn = nachbarn.filter(p => p[1] >= 0), voll = (d.leben ?? MAUERLEBEN[d.art]) / MAUERLEBEN[d.art];
+  const hinten = nachbarn.filter(p => p[1] < 0), vorn = nachbarn.filter(p => p[1] >= 0), voll = (d.leben ?? bauLeben(d)) / bauLeben(d);
   oval(u, v + 3, 20, 8, "#00000044");
   if (d.art === "palisade") {
     const pfahl = (x, y, h) => { poly("#8a5a32", [x-6,y], [x-6,y-h], [x,y-h-9], [x+1,y+2]); poly("#6b4224", [x+1,y+2], [x,y-h-9], [x+6,y-h], [x+6,y]); };
@@ -278,13 +217,13 @@ function arbeite(l, nachts) {
 let turmUhr = 0;
 function herzSchritt(dt) {
   SCHALEN = S.dinge.filter(d => d.art === "feuerschale");
-  if (nachtWert() < .2) for (const d of S.dinge) if (MAUERLEBEN[d.art] && d.leben < MAUERLEBEN[d.art]) d.leben = Math.min(MAUERLEBEN[d.art], d.leben + dt * 2);
+  if (!imAlarm()) for (const d of S.dinge) if (d.leben !== undefined && d.leben < bauLeben(d)) d.leben = Math.min(bauLeben(d), d.leben + dt * 4);
   for (const l of S.leute) l.frost = Math.max(0, (l.frost || 0) - dt);
   if ((turmUhr += dt) < 1.5) return;
   turmUhr = 0;
   for (const d of S.dinge) if ((d.art === "wachturm" || d.art === "magierturm") && arbeiter(d).some(l => l.tun?.da)) {
     const magie = d.art === "magierturm", z = feinde().find(m => Math.hypot(m.x - d.x, m.y - d.y) < (magie ? 9 : 7.5)); if (!z) continue;
-    effekt({art:"pfeil", x:d.x, y:d.y, zx:z.x, zy:z.y}); ton("pfeil"); triff(z, (magie ? 2.5 : 1) + .25 * stufeVon("waffen"), {x:d.x, y:d.y}); if (magie) effekt({art:"staub", x:z.x, y:z.y, g:.6});
+    effekt({art:"pfeil", x:d.x, y:d.y, zx:z.x, zy:z.y}); ton("pfeil"); triff(z, ((magie ? 4 : 1.6) + .25 * stufeVon("waffen")) * (1 + .25 * stufeVon("tuerme")) * (1 + .4 * pow("turm")) * kraft(), {x:d.x, y:d.y}); if (magie) effekt({art:"staub", x:z.x, y:z.y, g:.6});
   }
 }
 // Leere Arbeitsplätze melden sich.

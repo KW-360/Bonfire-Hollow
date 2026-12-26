@@ -4,8 +4,8 @@ BAUTEN.ruine = {name:"Ruine", bild:"🏚️", g:2};
 GEBAEUDE.push("ruine");
 const ART = {schatten:{leben:3, schaden:8, v:1.05, takt:1.7}, wurzel:{leben:5, schaden:12, v:.8, takt:2}, hund:{leben:2, schaden:6, v:1.9, takt:1.2},
   riese:{leben:34, schaden:26, v:.6, takt:2.6}, gerippe:{leben:4, schaden:9, v:1.1, takt:1.7}, schuetze:{leben:4, schaden:7, v:0, takt:2.4}};
-const nachtNr = () => Math.floor((S.zeit || 0) / 290);
-const maxLeben = l => (l.beruf === "wache" ? 120 : 70) + 15 * epoche() + heldLeben(l);
+const nachtNr = () => Math.max(0, (S.w?.nr || 1) - 1);
+const maxLeben = l => Math.round(((l.beruf === "wache" ? 120 : 70) + 15 * epoche()) * volkLeben()) + heldLeben(l);
 const sicher = (x, y) => S.glut > 0 && Math.hypot(x - MITTE, y - MITTE) <= radius() * .65 || LEUCHTEN.some(d => Math.hypot(x - d.x, y - d.y) <= 4) || SCHALEN.some(d => Math.hypot(x - d.x, y - d.y) <= 2.5);
 let feindNr = Date.now() % 1e9, alarmZeit = -99, heulUhr = 20, leerUhr = 0;
 const feinde = () => MONSTER.concat(S.feinde || []);
@@ -32,6 +32,7 @@ function stirb(l) {
   effekt({art:"staub", x, y, g:1}); ton("tod"); melde(`✝️ ${l.name} ist gefallen.`); sichern();
 }
 function triff(z, schaden, l) {
+  if (!feinde().includes(z)) return;
   if (l?.held && z.leben <= schaden) heldErfahrung(ART[z.art].wert || 2);
   z.leben -= schaden; z.weh = .25; if (!ART[z.art].riese) z.zurueck = .4;
   effekt({art:"splitter", x:z.x, y:z.y, was:"fels"});
@@ -40,8 +41,8 @@ function triff(z, schaden, l) {
   if (i < 0) return;
   liste.splice(i, 1);
   if (z.art === "nest") return nestZerstoert(z);
-  const lohn = ART[z.art].wert || 2, gold = ART[z.art].riese ? 25 : 1;
-  S.xp += lohn; S.gold += gold; effekt({art:"staub", x:z.x, y:z.y, g:.8}); effekt({art:"text", x:l.x, y:l.y, text:`+${lohn} ⭐ +${gold} 🪙`});
+  const lohn = ART[z.art].wert || 2, gold = Math.round((z.boss ? 60 : ART[z.art].riese ? 25 : 1) * (1 + .25 * stufeVon("beute")) * (1 + .5 * pow("gier")));
+  S.xp += lohn; S.gold += gold; effekt({art:"staub", x:z.x, y:z.y, g:.8}); if (gold > 8) effekt({art:"text", x:z.x, y:z.y, text:`+${lohn} ⭐ +${gold} 🪙`});
   if (z.ruine !== undefined && !S.feinde.some(f => f.ruine === z.ruine)) pluendere(z.ruine);
 }
 function pluendere(nr_) {
@@ -73,7 +74,7 @@ function kaempfe(l, a, z, dt, tempo) {
   const takt = (wache ? (l.bogen ? 1.4 : .8) : 1.2) / (1 + (wache ? .15 * stufeVon("drill") : 0)), vorher = Math.floor(a.zeit / takt); a.zeit += dt;
   if (Math.floor(a.zeit / takt) <= vorher) return;
   if (wache && l.bogen) { effekt({art:"pfeil", x:l.x, y:l.y, zx:z.x, zy:z.y}); ton("pfeil"); }
-  triff(z, (wache ? 1 + .35 * stufeVon("waffen") + (hatSchatz("klinge") ? .5 : 0) + schmiedeKraft() : .5) * heldSchaden(l), l);
+  triff(z, (wache ? 1 + .35 * stufeVon("waffen") + (hatSchatz("klinge") ? .5 : 0) + schmiedeKraft() : .5) * heldSchaden(l) * kraft(), l);
 }
 // Wachen greifen von selbst an. true = sie sind damit beschäftigt.
 function wacheKampf(l, dt, tempo) {
@@ -103,19 +104,12 @@ function schlage(m, l, dt) {
   if ((m.schlag -= dt) > 0) return;
   m.schlag = ART[m.art].takt; verletze(l, ART[m.art].schaden, m);
 }
-function beschaedige(m, dt) {
-  const d = S.dinge.find(d => GEBAEUDE.includes(d.art) && !["ruine","brunnen","leuchtfeuer"].includes(d.art) && Math.hypot(mitte(d)[0] - m.x, mitte(d)[1] - m.y) < 1.8);
-  if (!d || (m.schlag -= dt) > 0) return !!d;
-  m.schlag = ART[m.art].takt; m.stoss = .3; m.hiebe = (m.hiebe || 0) + 1; effekt({art:"staub", x:d.x + .5, y:d.y + .5, g:1.2}); ton("treffer");
-  if (m.hiebe >= 4) { m.hiebe = 0; melde(`💥 ${ART[m.art].name} hat ${BAUTEN[d.art].name === "Haus" ? "ein Haus" : "ein Gebäude"} zertrümmert!`); Object.assign(d, {was:d.art, art:"bau", fort:0, material:false}); if (d.was === "lager" || d.was === "wachhaus") holeBauer(d.x, d.y); sichern(); }
-  return true;
-}
 function kampfSchritt(dt) {
   for (const l of [...S.leute]) {
     if (l.tot) { stirb(l); continue; }
     l.leben = Math.min(maxLeben(l), l.leben ?? maxLeben(l)); l.getroffen = Math.max(0, (l.getroffen || 0) - dt);
     const schlaeft = l.tun?.art === "schlafen" && l.tun.da;
-    if (!l.getroffen && (schlaeft || nachtWert() < .5)) l.leben = Math.min(maxLeben(l), l.leben + dt * (schlaeft ? 2.5 : 1));
+    if (!l.getroffen && (schlaeft || !imAlarm() || istHeld(l))) l.leben = Math.min(maxLeben(l), l.leben + dt * (schlaeft ? 2.5 : 1));
   }
   // Sind alle gefallen, findet ein Wanderer zum Feuer.
   if (!S.leute.length && !wartende()) { if ((leerUhr += dt) > 15) { leerUhr = 0; neuerBewohner(MITTE, MITTE + 2); melde("Ein Wanderer hat dein Feuer gesehen und bleibt."); } }
@@ -238,25 +232,7 @@ function setzeRuinen() {
 /* ----- Geräusche (selbst erzeugt) ----- */
 let klang = null, stumm = false;
 try { stumm = localStorage.getItem("bonfire-hollow-stumm") === "1"; } catch {}
-addEventListener("pointerdown", () => { try { klang ||= new (window.AudioContext || window.webkitAudioContext)(); if (klang.state === "suspended") klang.resume(); } catch {} });
 const zuletzt = {};
-function ton(name) {
-  if (!klang || stumm || klang.state !== "running" || klang.currentTime - (zuletzt[name] ?? -9) < .25) return;
-  const jetzt = zuletzt[name] = klang.currentTime;
-  const note = (typ, f, dauer, laut, ab = 0, filter) => {
-    const o = klang.createOscillator(), v = klang.createGain(); o.type = typ;
-    o.frequency.setValueAtTime(f[0], jetzt + ab); f.slice(1).forEach((x, i) => o.frequency.linearRampToValueAtTime(x, jetzt + ab + dauer * (i + 1) / (f.length - 1)));
-    v.gain.setValueAtTime(0, jetzt + ab); v.gain.linearRampToValueAtTime(laut, jetzt + ab + dauer * .15); v.gain.linearRampToValueAtTime(0, jetzt + ab + dauer);
-    if (filter) { const q = klang.createBiquadFilter(); q.type = "lowpass"; q.frequency.value = filter; o.connect(q).connect(v); } else o.connect(v);
-    v.connect(klang.destination); o.start(jetzt + ab); o.stop(jetzt + ab + dauer + .05);
-  };
-  if (name === "heulen") { note("sawtooth", [230, 520, 500, 260], 2.6, .07, 0, 900); note("sawtooth", [236, 532, 510, 250], 2.6, .05, .5, 700); }
-  else if (name === "knurren") { note("sawtooth", [70, 95, 55], 1.1, .14, 0, 260); note("square", [44, 41], 1.1, .08, 0, 200); }
-  else if (name === "treffer") note("square", [190, 60], .16, .12, 0, 600);
-  else if (name === "pfeil") note("triangle", [900, 300], .12, .06);
-  else if (name === "tod") { note("sine", [220, 110], 1.4, .16); note("sine", [262, 131], 1.4, .09, .1); }
-  else if (name === "schatz") [523, 659, 784].forEach((f, i) => note("sine", [f, f], .35, .1, i * .12));
-}
 let rotBis = 0;
 function rot() { rotBis = t + .5; }
 
@@ -274,6 +250,8 @@ function maleKampf() {
 }
 function maleFeind(m, u, v) {
   if (m.art === "nest" || !ART[m.art]) return;
+  if (m.art === "rlager") return maleRaeuberlager(m, u, v);
+  if (m.art === "raeuber" || m.art === "rschuetze") return maleRaeuber(m, u, v);
   if (ART[m.art].bild) return maleBiest(m, u, v);
   const s = Math.sin(t * 9 + m.n);
   g.save(); g.translate(u, v + 4);

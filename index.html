@@ -24,8 +24,8 @@ button small{display:block;font-size:12.5px;opacity:.75;font-weight:500}
 .leiste{top:max(10px,env(safe-area-inset-top));display:flex;gap:clamp(8px,1.8vw,20px);padding:9px clamp(9px,1.6vw,18px);white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;align-items:center}
 #rohstoffe{left:max(10px,env(safe-area-inset-left))}
 .leiste small{opacity:.6;font-weight:500;font-size:12px}
-#karte{inset:auto;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:220px;height:112px;background:#1f1813f0;border:1.5px solid #c9a15a;border-radius:12px;z-index:1}
-@media (max-width:760px){#karte{width:136px;height:70px}}
+#karte{inset:auto;right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:170px;height:88px;background:#1f1813f0;border:1.5px solid #c9a15a;border-radius:12px;z-index:1}
+@media (max-width:760px){#karte{width:110px;height:58px}}
 #startinfo{left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:12px 18px;text-align:center;width:max-content;max-width:92vw;z-index:4}
 #startinfo[hidden]{display:none}
 #startland{left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:max-content;max-width:96vw;z-index:4}
@@ -47,7 +47,7 @@ body.start #meldung{top:110px}
 #meldung{left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);padding:8px 16px;width:max-content;max-width:min(440px,92vw);text-align:center;pointer-events:none;transition:opacity .4s;opacity:0;z-index:3}
 .rund{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;font-size:28px;line-height:1.1;padding:0;box-shadow:0 6px 18px #0006}
 .rund small{font-size:11px;font-weight:700;opacity:1}
-#frei{left:14px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 176px);background:#1f1813f0}
+#frei{left:auto;right:14px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 110px);background:#1f1813f0}
 #baumenue{padding:8px 10px;max-height:none;overflow:hidden}
 #reiter{flex-wrap:nowrap;gap:6px}
 #reiter button{flex:1;min-height:36px;padding:3px 4px;font-size:14px;white-space:nowrap}
@@ -98,7 +98,33 @@ dialog .gruppe{margin-top:16px}
 #held-bild{position:static;display:block;width:120px;height:130px;margin:0 auto}
 #h-namefeld{display:block;width:100%;font:inherit;color:inherit;background:#0006;border:1.5px solid #c9a15a;border-radius:10px;padding:10px;-webkit-user-select:text;user-select:text}
 .klein{margin-top:4px}
-@media (max-width:900px){#reiter{flex-wrap:wrap!important}#reiter button{flex:1 1 30%}}
+#dock{position:fixed;left:10px;bottom:max(8px,env(safe-area-inset-bottom));display:flex;gap:8px;z-index:2}
+#dock[hidden],#blatt[hidden]{display:none}
+#dock button{position:relative;width:78px;height:64px;padding:2px;font-size:13px;line-height:1.2;background:#1f1813f0}
+#dock button.an{background:#c9a15a}
+#dock span{display:block;font-size:24px}
+#dock i{position:absolute;right:-4px;top:-6px;min-width:20px;border-radius:10px;background:#d9452e;color:#fff;font:700 12px/20px system-ui}
+#dock i:empty{display:none}
+.blatt{left:10px!important;right:auto!important;margin:0!important;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 74px)!important;width:min(640px,calc(100vw - 20px))}
+#blatt{max-height:46vh;display:flex;flex-direction:column;gap:6px;overflow:hidden;z-index:2}
+#m-kopf{display:flex;gap:6px;flex-wrap:wrap}
+#m-kopf button{flex:1 1 120px;font-size:14px}
+#m-liste{min-height:0;grid-auto-rows:max-content;align-content:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;overflow:auto;touch-action:pan-y}
+#m-liste button{height:auto;min-height:84px;padding:6px 4px;font-size:13px;line-height:1.25}
+#m-liste span{display:block;font-size:22px}
+#m-liste b{display:block}
+#m-liste em{font-style:normal;color:#ffd36a}
+#m-liste .preis{opacity:1}
+button.boss{background:#8a2a22;font-weight:700}
+.flug{position:fixed;pointer-events:none;font-size:24px;z-index:6}
+#aufgabe{cursor:pointer}
+#aufgabe:not(.offen) #auf-nr,#aufgabe:not(.offen) #auf-hilfe{display:none}
+#aufgabe b{font-size:14px}
+#power{max-width:min(620px,96vw)}
+#power-karten{display:flex;gap:10px;flex-wrap:wrap}
+#power-karten button{flex:1 1 150px;padding:14px 8px}
+#power-karten span{display:block;font-size:40px}
+body.start #dock{display:none}
 </style>
 </head>
 <body>
@@ -121,6 +147,8 @@ dialog .gruppe{margin-top:16px}
 <div id="rot"></div>
 <div id="meldung" class="tafel" role="status"></div>
 <button id="frei" class="rund"></button>
+<div id="dock"></div>
+<div id="blatt" class="tafel blatt" hidden><div class="kopf"><b id="m-titel"></b><button id="m-zu" aria-label="Schließen">✕</button></div><div id="m-text" class="klein"></div><div id="m-kopf"></div><div id="m-liste"></div></div>
 <div id="baumenue" class="tafel blatt" hidden><div class="reihe" id="reiter" style="margin-top:0"></div><div class="reihe" id="karten"></div></div>
 <div id="haus" class="tafel blatt" hidden>
   <div class="kopf"><b id="h-name"></b><button id="h-zu" aria-label="Schließen">✕</button></div>
@@ -161,20 +189,21 @@ dialog .gruppe{margin-top:16px}
   <div class="klein">Kleidung</div><div class="reihe" id="held-kleid"></div>
   <div class="gruppe"><button id="h-fertig" class="an" style="width:100%">Los geht's</button></div>
 </dialog>
+<dialog id="power"><h1>Wähle ein Power-up</h1><div id="power-karten"></div></dialog>
 <dialog id="info">
   <h1>Bonfire Hollow</h1>
   <p>Dein Feuer ist das Herz der Senke. Nur in seinem Licht kann gearbeitet und gebaut werden.</p>
   <p><b>Leute schicken:</b> Person antippen, dann Baum, Fels, Beeren, Gold oder Tier.</p>
   <p><b>Bauen:</b> Unten ein Gebäude wählen, verschieben, mit ✓ bestätigen.</p>
   <p><b>Lager:</b> Steht ein Holzlager, Speicher oder Erzlager, bringen die Leute alles dorthin. Tippe darauf, um es einzusammeln.</p>
-  <p><b>Nachts</b> ist nur der Feuerschein sicher. Wer draußen erwischt wird, kämpft, flieht oder stirbt. <b>Wachen</b> und <b>Bogenschützen</b> (am Wachhaus) beschützen euch und erobern Ruinen.</p>
+  <p><b>Es ist immer Nacht.</b> Horden greifen das Feuer an. Unter <b>👹 Horde</b> rufst du Bosswellen und schaltest Neues frei. Unter <b>⚔️ Armee</b> befehligst du Soldaten.</p>
   <p><b>Zeitalter:</b> Am Lagerfeuer. Jedes bringt neue Gebäude. <b>Höhlen</b> (schwarz auf der Karte) erforschen Wachen.</p>
   <p><b>Nebel:</b> Wachen ins Dunkle der Karte schicken, um Dörfer, Nester und mehr zu finden.</p>
   <p><b>Das Feuer</b> ist euer Herz: Die Monster wollen es löschen. <b>Mauern</b> (unten bei Kampf) halten sie auf. <b>Arbeitsgebäude</b> brauchen Leute.</p>
   <p><b>Stadt:</b> Kirche, Markt, Taverne und mehr wirken, sobald jemand dort arbeitet. <b>Straßen</b> ziehst du wie Mauern. Dein <b>Held</b> ⭐ stirbt nie.</p>
   <p><b>Gebäude und Feuer</b> antippen, um dort etwas zu tun.</p>
   <p class="klein">Karte mit einem Finger schieben, mit zwei Fingern zoomen. Die Aufgabe links zeigt dir den nächsten Schritt.</p>
-  <div class="gruppe" style="display:flex;gap:8px;flex-wrap:wrap"><button id="weiter" class="an">Weiter</button><button id="nacht">🌙 Nacht ansehen</button><button id="ton">🔊 Ton</button><button id="laufen">⏳</button><button id="neu">Neu beginnen</button></div>
+  <div class="gruppe" style="display:flex;gap:8px;flex-wrap:wrap"><button id="weiter" class="an">Weiter</button><button id="musik">🎵 Musik</button><button id="ton">🔊 Ton</button><button id="laufen">⏳</button><button id="neu">Neu beginnen</button></div>
 </dialog>
 <script src="assets.js"></script>
 <script src="js/logik.js"></script>
@@ -191,7 +220,12 @@ dialog .gruppe{margin-top:16px}
 <script src="js/monsterbilder.js"></script>
 <script src="js/herz.js"></script>
 <script src="js/stadt.js"></script>
+<script src="js/chaos.js"></script>
+<script src="js/armee.js"></script>
+<script src="js/klang.js"></script>
+<script src="js/textur.js"></script>
 <script src="js/aufgaben.js"></script>
+<script src="js/menue.js"></script>
 <script src="js/bedienung.js"></script>
 </body>
 </html>

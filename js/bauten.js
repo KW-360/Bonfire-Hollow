@@ -16,16 +16,18 @@ let epochenDach = null;
   }
   const fenster = (q, u, v) => { feld(q, "#3b2515", u-.1, v-.03, u+.1, v+.27); feld(q, "#ffd36b", u-.07, v, u+.07, v+.23); linie("#3b2515", 1.4, q(u,v), q(u,v+.23)); linie("#3b2515", 1.4, q(u-.07,v+.12), q(u+.07,v+.12)); };
   const tuer = (q, u, w, h) => { feld(q, "#3b2515", u-w/2-.03, 0, u+w/2+.03, h+.05); feld(q, "#7a4a26", u-w/2, 0, u+w/2, h); for (let i = 1; i < 4; i++) linie("#00000055", 1.2, q(u-w/2+w*i/4,0), q(u-w/2+w*i/4,h)); oval(...q(u+w/2-.06,.3), 2, 2, "#e8c35a"); };
-  const ZIEGEL = ["#b9492f","#7a2f1f"], BRAUN = ["#8a5c34","#5c3a20"], BLAU = ["#4f7396","#38546f"], STROH = ["#d9ae48","#8a6424"];
+  const ZIEGEL = ["#9c4a35","#5f2b1f"], BRAUN = ["#75533a","#46301f"], BLAU = ["#4d6178","#313f50"], STROH = ["#b89550","#6e5328"];
   // Haus mit Satteldach; (0,0) ist die Mitte der Grundfläche.
   function haus(name, o) {
     const a = o.a || 92, b = o.b || 72, h = o.h || 46, rh = o.rh || 42, ov = 8;
     const x = -(a - b) * .435, y = (a + b) * .215;
     const S0 = [x, y], L = [x - b*.87, y - b*.43], R = [x + a*.87, y - a*.43];
-    poly("#8f8d86", L, S0, heb(S0,7), heb(L,7)); poly("#b3b1a9", S0, R, heb(R,7), heb(S0,7));
-    const l = heb(L,7), s = heb(S0,7), r = heb(R,7), links = flaeche(l, s, h), rechts = flaeche(s, r, h);
+    poly("#6f6c64", L, S0, heb(S0,11), heb(L,11)); poly("#8f8b80", S0, R, heb(R,11), heb(S0,11));
+    for (const [p, q_] of [[L,S0],[S0,R]]) { const f = flaeche(p, q_, 11); linie("#0005", 1, f(0,.5), f(1,.5)); for (let i = 1; i < 9; i++) { linie("#0005", 1, f(i/9,.5), f(i/9,1)); linie("#0005", 1, f((i-.5)/9,0), f((i-.5)/9,.5)); poly(z() < .5 ? "#fff2" : "#0002", f((i-1)/9,.55), f(i/9 - .02,.55), f(i/9 - .02,.95), f((i-1)/9,.95)); } }
+    const l = heb(L,11), s = heb(S0,11), r = heb(R,11), links = flaeche(l, s, h), rechts = flaeche(s, r, h);
     const fach = o.hoch ? [0,.48,1] : [0,.52,1];
     wand(links, true, fach, o.wand); wand(rechts, false, fach, o.wand);
+    for (const f of [links, rechts]) { for (let i = 0; i < 26; i++) { const [px_, py_] = f(z(), z() * .95); oval(px_, py_, 1 + z() * 4, 1 + z() * 2.5, z() < .6 ? "#6a4a2a1c" : "#ffffff22"); } poly("#2a1a0c2e", f(0,.82), f(1,.82), f(1,1), f(0,1)); poly("#3a2a1622", f(0,0), f(1,0), f(1,.12), f(0,.12)); }
     const spitze = heb(misch2(l, s, .5), h + rh), hinten = [spitze[0] + a*.87, spitze[1] - a*.43];
     poly(o.wand?.[0] || "#cdb98e", heb(l,h), heb(s,h), spitze); linie("#5a3b24", 3.4, heb(l,h), spitze, heb(s,h)); linie("#5a3b24", 3, misch2(heb(l,h), heb(s,h), .5), spitze);
     tuer(links, .5, o.tor ? .5 : .3, o.tor ? .7 : o.hoch ? .42 : .62);
@@ -38,8 +40,8 @@ let epochenDach = null;
     const farbe = !o.stroh && !o.fest && epochenDach || o.dach || ZIEGEL;
     poly(farbe[0], D, C, B, A);
     g.save(); g.beginPath(); g.moveTo(...D); for (const p of [C,B,A]) g.lineTo(...p); g.closePath(); g.clip();
-    const reihen = o.stroh ? 5 : 8;
-    for (let i = 0; i < reihen; i++) { const v = i/reihen; linie("#00000055", 2.2, q(0,v), q(1,v)); const n = o.stroh ? 50 : 13; for (let j = 0; j <= n; j++) { const u = (j + (i%2)*.5)/n; if (o.stroh) linie(z() < .5 ? "#00000033" : "#ffffff55", 1.4, q(u, v+.02), q(u + z()*.02, v + 1/reihen + .02)); else { linie("#00000040", 1.4, q(u,v), q(u, v+1/reihen)); if (z() < .3) poly("#ffffff22", q(u,v), q(u+1/n,v), q(u+1/n, v+1/reihen), q(u, v+1/reihen)); } } }
+    const reihen = o.stroh ? 6 : 11;
+    for (let i = 0; i < reihen; i++) { const v = i/reihen; linie("#00000055", 2.2, q(0,v), q(1,v)); const n = o.stroh ? 60 : 17; for (let j = 0; j <= n; j++) { const u = (j + (i%2)*.5)/n; if (!o.stroh) poly(["#0000002e","#ffffff1c","#00000012","#4a6a2a26","#00000000"][Math.floor(z()*5)], q(u,v), q(u+1/n,v), q(u+1/n, v+1/reihen), q(u, v+1/reihen)); if (o.stroh) linie(z() < .5 ? "#00000033" : "#ffffff55", 1.4, q(u, v+.02), q(u + z()*.02, v + 1/reihen + .02)); else { linie("#00000040", 1.4, q(u,v), q(u, v+1/reihen)); if (z() < .3) poly("#ffffff22", q(u,v), q(u+1/n,v), q(u+1/n, v+1/reihen), q(u, v+1/reihen)); } } }
     g.restore();
     linie(farbe[1], 6, E, A, D); linie(farbe[1], 5, D, C); linie(farbe[1], 7, A, B);
     if (o.kamin) { const [cx, cy] = q(.68, .72); poly("#8f8d86", [cx-8,cy+5], [cx+8,cy-3], [cx+8,cy-28], [cx-8,cy-20]); poly("#a9a79f", [cx-8,cy-20], [cx+8,cy-28], [cx+2,cy-33], [cx-13,cy-25]); SCHORNSTEIN[name] = [cx, cy - 34]; }
