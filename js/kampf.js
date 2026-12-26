@@ -38,6 +38,7 @@ function triff(z, schaden, l) {
   const liste = MONSTER.includes(z) ? MONSTER : S.feinde, i = liste.indexOf(z);
   if (i < 0) return;
   liste.splice(i, 1);
+  if (z.art === "nest") return nestZerstoert(z);
   const lohn = z.art === "riese" ? 20 : z.art === "wurzel" ? 3 : 2, gold = z.art === "riese" ? 25 : 1;
   S.xp += lohn; S.gold += gold; effekt({art:"staub", x:z.x, y:z.y, g:.8}); effekt({art:"text", x:l.x, y:l.y, text:`+${lohn} ⭐ +${gold} 🪙`});
   if (z.ruine !== undefined && !S.feinde.some(f => f.ruine === z.ruine)) pluendere(z.ruine);
@@ -81,7 +82,7 @@ function wacheKampf(l, dt, tempo) {
     return false;
   }
   let ziel = null, nah = 1e9;
-  for (const m of feinde()) { const e = Math.hypot(m.x - l.x, m.y - l.y), weite = m.ruine !== undefined ? 5 : l.bogen ? 10 : 9; if (e < weite && e < nah) { nah = e; ziel = m; } }
+  for (const m of feinde()) { const e = Math.hypot(m.x - l.x, m.y - l.y), weite = m.hx !== undefined ? 6 : l.bogen ? 10 : 9; if (e < weite && e < nah) { nah = e; ziel = m; } }
   if (!ziel) { if (l.tun?.kampf) l.tun = null; return false; }
   if (!l.tun?.kampf) l.tun = {art:"wachen", kampf:true, x:Math.round(l.x), y:Math.round(l.y), zeit:0};
   kaempfe(l, l.tun, ziel, dt, tempo);
@@ -110,10 +111,10 @@ function beschaedige(m, dt) {
 function monsterSchritt(dt) {
   if (!dunkel()) { for (const m of MONSTER) effekt({art:"staub", x:m.x, y:m.y, g:.7}); MONSTER.length = 0; spawnUhr = 5; }
   else {
-    const n = nachtNr(), mehr = Math.max(0, S.leute.length - 3), hoechstens = Math.min(30, 2 + Math.min(10, 2 * n) + mehr);   // je größer das Dorf, desto mehr kommen
+    const n = nachtNr(), mehr = Math.max(0, S.leute.length - 3), hoechstens = Math.min(34, 2 + Math.min(10, 2 * n) + mehr + (n >= 2 ? nester() : 0) + (blutNacht() ? 5 : 0));   // je größer das Dorf, desto mehr kommen
     if (n % 5 === 4 && S.riese !== n) { S.riese = n; monsterAuftauchen("riese", Math.random() * 6.283); ton("heulen"); melde("👹 Der Boden bebt. Ein Schattenriese kommt!"); }
     if ((spawnUhr -= dt) <= 0 && MONSTER.length < hoechstens) {
-      spawnUhr = Math.max(2.5, 9 - n - mehr * .4) + Math.random() * 4;
+      spawnUhr = (Math.max(2.5, 9 - n - mehr * .4) + Math.random() * 4) * (blutNacht() ? .55 : 1);
       const w = Math.random() * 6.283, wurf = Math.random();
       if (n >= 1 && wurf < .25) for (let i = 0; i < 3; i++) monsterAuftauchen("hund", w + i * .08);
       else monsterAuftauchen(wurf > .7 ? "wurzel" : "schatten", w);
@@ -133,12 +134,13 @@ function monsterSchritt(dt) {
   }
   for (const f of S.feinde || []) {
     f.weh -= dt;
+    if (f.art === "nest") continue;
     const [ziel, nah] = beute(f, f.art === "schuetze" ? 5 : 4.5);
     if (f.art === "schuetze") { if (ziel && (f.schlag -= dt) <= 0) { f.schlag = ART.schuetze.takt; effekt({art:"pfeil", x:f.x, y:f.y, zx:ziel.x, zy:ziel.y}); ton("pfeil"); verletze(ziel, ART.schuetze.schaden, f); } continue; }
     if (ziel && nah < .9) { schlage(f, ziel, dt); continue; }
     const weg = Math.hypot(f.x - f.hx, f.y - f.hy), z = ziel && weg < 6 ? ziel : {x:f.hx, y:f.hy};
     const e = Math.hypot(z.x - f.x, z.y - f.y);
-    if (e > .15) { f.x += (z.x - f.x) / e * ART.gerippe.v * dt; f.y += (z.y - f.y) / e * ART.gerippe.v * dt; }
+    if (e > .15) { f.x += (z.x - f.x) / e * ART[f.art].v * dt; f.y += (z.y - f.y) / e * ART[f.art].v * dt; }
   }
 }
 function kampfSchritt(dt) {
@@ -151,7 +153,7 @@ function kampfSchritt(dt) {
   // Sind alle gefallen, findet ein Wanderer zum Feuer.
   if (!S.leute.length && !wartende()) { if ((leerUhr += dt) > 15) { leerUhr = 0; neuerBewohner(MITTE, MITTE + 2); melde("Ein Wanderer hat dein Feuer gesehen und bleibt."); } }
 }
-const feindBei = (px, py) => feinde().find(m => { const [a, b] = schirm(m.x, m.y); return Math.hypot(a - px, b - (m.art === "riese" ? 50 : m.art === "schuetze" ? 70 : 16) * kam.z - py) < Math.max(26, (m.art === "riese" ? 55 : 24) * kam.z); });
+const feindBei = (px, py) => feinde().find(m => { if (!erkundet(m.x, m.y)) return false; const [a, b] = schirm(m.x, m.y); return Math.hypot(a - px, b - (m.art === "riese" ? 50 : m.art === "schuetze" ? 70 : 16) * kam.z - py) < Math.max(26, (m.art === "riese" ? 55 : 24) * kam.z); });
 function ruineBei(px, py) { for (const hoch of [0, 30, 60]) { const d = dingBei(...welt(px, py + hoch * kam.z).map(Math.round)); if (d?.art === "ruine") return d; } return null; }
 function schickeAngriff(z) {
   if (!gewaehlt) return melde("Wähle zuerst jemanden aus. In die Dunkelheit trauen sich nur Wachen.");
@@ -233,7 +235,7 @@ function startGebiet() {
   gruppe("baum", MITTE - 5, MITTE - 3, 18, 2.8); gruppe("busch", MITTE + 5, MITTE - 2, 6, 2); gruppe("apfel", MITTE + 1, MITTE - 6, 3, 1.5);
   gruppe("fels", MITTE + 1, MITTE + 6, 4, 1.5); gruppe("gold", MITTE + 5, MITTE + 4, 2, 1.2); gruppe("reisig", MITTE, MITTE, 4, 5.5);
   if (!S.dinge.some(d => d.art === "wasser" && Math.hypot(d.x - MITTE, d.y - MITTE) < 9)) for (const [x, y] of [[-6,3],[-7,3],[-6,4],[-7,4]]) { const alt = dingBei(MITTE + x, MITTE + y); if (alt) nimm(alt); lege({art:"wasser", x:MITTE + x, y:MITTE + y, ruhe:0}); }
-  setzeFluss(); setzeRuinen(); setzeHoehlen();
+  setzeFluss(); setzeRuinen(); setzeHoehlen(); delete S.orte; setzeOrte();
 }
 function setzeRuinen() {
   S.feinde = [];
@@ -293,6 +295,7 @@ function maleKampf() {
   $("rot").style.opacity = rotBis > t ? .8 : 0;
 }
 function maleFeind(m, u, v) {
+  if (m.art === "nest") return;
   if (m.art === "schatten" || m.art === "wurzel") return maleMonster(m, u, v);
   const s = Math.sin(t * 9 + m.n);
   g.save(); g.translate(u, v + 4);

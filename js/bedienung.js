@@ -105,6 +105,7 @@ function wacheEinteilen(richtung) {
   melde(richtung > 0 ? l.name + " hält jetzt Wache." : l.name + " ist wieder frei.");
 }
 function hausKnoepfe(d) {
+  if (d === "haendler") return haendlerKnoepfe();
   const liste = [];
   if (d === "feuer") {
     const n = FEUER[S.stufe + 1], zeit = epochenKnopf(); if (zeit) liste.push(zeit);
@@ -137,15 +138,15 @@ function hausKnoepfe(d) {
 }
 function zeigeHaus() {
   const d = hausDing; if (!d) return;
-  $("h-name").textContent = d === "feuer" ? `🔥 Lagerfeuer · Stufe ${S.stufe}` : d.art === "huette" ? `🏠 ${HAUS[d.stufe].name}` : `${BAUTEN[d.art].bild} ${BAUTEN[d.art].name}`;
-  $("h-text").textContent = d === "feuer" ? `${EPOCHEN[epoche()].name}. Je größer das Feuer, desto mehr Land liegt im Licht.` + (S.schaetze?.length ? " Schätze: " + S.schaetze.map(k => SCHAETZE[k]).join(" · ") : "") : d.art === "stall" ? stallText(d) : SPEICHER[d.art] ? `${fuellung(d)} von ${KAP} gelagert. Sobald hier etwas liegt, tippe darauf zum Einsammeln.` : TEXTE[d.art] || "";
-  const liste = hausKnoepfe(d), schluessel = JSON.stringify([d === "feuer" ? "f" : d.x + "," + d.y, liste.map(k => [k.text, !!k.aus])]);
+  $("h-name").textContent = d === "haendler" ? "🛒 Fahrender Händler" : d === "feuer" ? `🔥 Lagerfeuer · Stufe ${S.stufe}` : d.art === "huette" ? `🏠 ${HAUS[d.stufe].name}` : `${BAUTEN[d.art].bild} ${BAUTEN[d.art].name}`;
+  $("h-text").textContent = d === "haendler" ? "„Gute Ware, faire Preise.“ Er bleibt nicht lange." : d === "feuer" ? `${EPOCHEN[epoche()].name}. Je größer das Feuer, desto mehr Land liegt im Licht.` + (S.schaetze?.length ? " Schätze: " + S.schaetze.map(k => SCHAETZE[k]).join(" · ") : "") : d.art === "stall" ? stallText(d) : SPEICHER[d.art] ? `${fuellung(d)} von ${KAP} gelagert. Sobald hier etwas liegt, tippe darauf zum Einsammeln.` : TEXTE[d.art] || "";
+  const liste = hausKnoepfe(d), schluessel = JSON.stringify([d === "haendler" ? "h" : d === "feuer" ? "f" : d.x + "," + d.y, liste.map(k => [k.text, !!k.aus])]);
   if ($("h-knoepfe").dataset.stand === schluessel) return;
   $("h-knoepfe").dataset.stand = schluessel;
   $("h-knoepfe").replaceChildren(...liste.map(k => { const e = knopf(k.text, () => { k.tun?.(); anzeige(); }, k.klasse || ""); e.disabled = !!k.aus; if (k.id) e.id = k.id; return e; }));
 }
 
-const TUN = {trinken:"trinkt", hoehle:"erforscht eine Höhle", essen:"isst", schlafen:"schläft", bauen:"baut", bringen:"bringt Vorräte weg", gehen:"wartet auf deinem Posten", sammeln:"sammelt", klo:"muss mal", werkeln:"werkelt", wachen:"hält Wache", anzuenden:"trägt die Flamme", fackel:"holt eine neue Fackel", nacht:"genießt den Abend", jagen:"jagt"};
+const TUN = {trinken:"trinkt", erkunden:"erkundet", hoehle:"erforscht eine Höhle", essen:"isst", schlafen:"schläft", bauen:"baut", bringen:"bringt Vorräte weg", gehen:"wartet auf deinem Posten", sammeln:"sammelt", klo:"muss mal", werkeln:"werkelt", wachen:"hält Wache", anzuenden:"trägt die Flamme", fackel:"holt eine neue Fackel", nacht:"genießt den Abend", jagen:"jagt"};
 // Antippen nimmt jemanden zur Gruppe dazu oder wieder heraus.
 function waehle(l) {
   if (!l) gewaehlte = [];
@@ -156,18 +157,20 @@ function waehle(l) {
   if (gewaehlt) { schliesseBlaetter(); brichAb(); zeigeAuswahl(); }
 }
 let mehrere = false;
+for (const b of $("a-sammeln").children) b.onclick = () => sammleLos(b.dataset.beruf);
 $("a-mehr").onclick = () => { mehrere = !mehrere; anzeige(); if (mehrere) melde("Tippe weitere Bewohner an."); };
 const SAMMELT = {holz:"Holz", essen:"Nahrung", stein:"Stein", gold:"Gold", wache:"Wache"};
 function zeigeAuswahl() {
   const l = gewaehlt; if (!l) return;
   const viele = gewaehlte.length > 1;
   let was = l.tun ? TUN[l.tun.art] : l.beruf ? "sucht Arbeit" : "wärmt sich am Feuer";
-  if (l.tun && !l.tun.da && !["bringen","gehen","nacht"].includes(l.tun.art)) was = "ist unterwegs: " + was;
+  if (l.tun && !l.tun.da && !["bringen","gehen","nacht","erkunden"].includes(l.tun.art)) was = "ist unterwegs: " + was;
   if (l.tun?.voll) was = "wartet: Lager voll";
   $("a-mehr").classList.toggle("an", mehrere);
   $("a-name").textContent = viele ? gewaehlte.length + " Bewohner" : `${l.name} · ${istKind(l) ? "Kind" : Math.floor(l.jahre ?? 25) + " Jahre"} · ${l.typ}`;
   $("a-tun").textContent = viele ? gewaehlte.map(o => o.name).join(", ") : (l.beruf ? SAMMELT[l.beruf] + ": " : "") + was + (l.last ? ` · trägt ${l.menge || ""}` : "");
   $("a-balken").style.display = viele ? "none" : "";
+  for (const b of $("a-sammeln").children) b.classList.toggle("an", gewaehlte.every(o => o.beruf === b.dataset.beruf));
   $("a-leben").style.width = 100 * (l.leben ?? maxLeben(l)) / maxLeben(l) + "%";
   for (const k of ["hunger","durst","wach"]) { const w = l[k] ?? 100, b = $("a-" + k); b.style.width = w + "%"; b.style.background = w < 30 ? "#e0553d" : "#8fc25a"; }
 }
@@ -196,14 +199,18 @@ const K = 400 / (2 * N), kp = (x, y) => [200 + (x - y) * K, (x + y) * K / 2 + 2]
 function maleKarte() {
   const punkt = (x, y, farbe, s) => { const [u, v] = kp(x, y); kg.fillStyle = farbe; kg.fillRect(u - s / 2, v - s / 2, s, s); };
   kg.clearRect(0, 0, 400, 204);
+  const nebelDrauf = () => { if (!gesehen) return; kg.save(); kg.transform(K, K / 2, -K, K / 2, 200, 2); kg.drawImage(nebelBild, -RAND, -RAND); kg.restore(); };
   kg.beginPath(); for (const p of [[0,0],[N,0],[N,N],[0,N]]) kg.lineTo(...kp(...p)); kg.closePath(); kg.fillStyle = "#3f5c26"; kg.fill();
   kg.fillStyle = "#86b24e"; for (const [x, y, r] of [[MITTE, MITTE, radius()], ...LEUCHTEN.map(d => [d.x, d.y, 6])]) { const [u, v] = kp(x, y); kg.beginPath(); kg.ellipse(u, v, r * K * 1.41, r * K * .71, 0, 0, 7); kg.fill(); }
   for (const d of S.dinge) if (KARTENFARBE[d.art]) punkt(d.x, d.y, KARTENFARBE[d.art], 3); else if (GEBAEUDE.includes(d.art) || d.art === "bau") punkt(d.x, d.y, "#e8743a", 6);
+  for (const d of S.dinge) if (d.art === "nest" || d.art === "dorf") punkt(d.x, d.y, d.leer ? "#666" : d.art === "nest" ? "#ff5ad0" : "#ffe27a", 9);
   punkt(MITTE, MITTE, "#ffb020", 8);
   for (const l of S.leute) punkt(l.x, l.y, "#fff", 4);
   for (const d of S.dinge) if (d.art === "ruine") punkt(d.x, d.y, d.leer ? "#8a8a8a" : "#c06bff", 9);
   for (const d of S.dinge) if (d.art === "hoehle") punkt(d.x, d.y, d.leer ? "#666" : "#000", 9);
   for (const m of MONSTER) punkt(m.x, m.y, "#ff2a2a", 6);
+  // Unbekanntes bleibt auch auf der Karte dunkel.
+  kg.save(); kg.beginPath(); for (const p of [[0,0],[N,0],[N,N],[0,N]]) kg.lineTo(...kp(...p)); kg.closePath(); kg.clip(); nebelDrauf(); kg.restore();
   const ecken = [[0,0],[W,0],[W,H],[0,H]].map(([a, b]) => kp(...welt(a, b)));
   kg.strokeStyle = "#fff"; kg.lineWidth = 2; kg.beginPath(); for (const p of ecken) kg.lineTo(...p); kg.closePath(); kg.stroke();
 }
@@ -218,6 +225,12 @@ karte.onpointermove = e => { if (e.buttons) springe(e); };
 function befiehl(x, y) {
   let d = dingBei(x, y);
   if (d && (GEBAEUDE.includes(d.art) || d.art === "bau")) { x = d.x; y = d.y; }
+  if (!erkundet(x, y)) {
+    const los = gewaehlte.filter(l => l.beruf === "wache");
+    if (!los.length) return melde("Ins Unbekannte trauen sich nur Wachen.");
+    for (const l of los) { l.tun = auftrag("erkunden", x, y, true); l.pause = 0; l.traegt = false; }
+    melde(`🧭 ${los.length > 1 ? los.length + " Wachen erkunden" : los[0].name + " erkundet"} das Unbekannte.`); waehle(null); return anzeige();
+  }
   const feuer = Math.hypot(x - MITTE, y - MITTE) < 1;
   const nurWachen = gewaehlte.every(l => l.beruf === "wache") && !d;
   if (!nurWachen && !imLicht(x, y) && !(d?.art === "bau" && d.was === "leuchtfeuer")) return melde("Dorthin traut sich niemand. Baue erst ein Leuchtfeuer in die Nähe.");
@@ -260,15 +273,20 @@ function tippe(px, py) {
   if (blase) { leere(blase); return anzeige(); }
   const l = anPunkt(px, py), feind = feindBei(px, py);
   if (feind && (gewaehlt || !l)) return schickeAngriff(feind);
-  const hoehle = hoehleBei(px, py);
+  if (!l && haendlerBei(px, py)) { waehle(null); oeffneHaus("haendler"); return anzeige(); }
+  const unbekannt = !erkundet(...welt(px, py));
+  const hoehle = !unbekannt && hoehleBei(px, py);
   if (hoehle && !l) return tippeHoehle(hoehle);
-  const ruine = ruineBei(px, py);
+  const ruine = !unbekannt && ruineBei(px, py);
   if (ruine && !l) return tippeRuine(ruine);
   if (l) { waehle(l); return anzeige(); }
   const tier = tierBei(px, py);
   if (tier) { schickeJagen(tier); waehle(null); return anzeige(); }
   const haus = gebaeudeBei(px, py);
   if (haus && SPEICHER[haus.art]) { if (!leere(haus)) { waehle(null); oeffneHaus(haus); } return anzeige(); }
+  const ziel = !unbekannt && dingBei(...welt(px, py + 30 * kam.z).map(Math.round));
+  if (ziel?.art === "nest" && !ziel.leer) { const f = S.feinde.find(f => f.nest === ziel.x * 1000 + ziel.y); if (f) return schickeAngriff(f); }
+  if (ziel?.art === "dorf") return melde(ziel.leer ? "Hier ist niemand mehr." : "Ein verlassenes Dorf. Schicke eine Wache hin.");
   if (!gewaehlt) {
     const [fx, fy] = schirm(MITTE, MITTE);
     if (Math.hypot(px - fx, py - fy + 24 * kam.z) < 46 * kam.z) oeffneHaus("feuer");
@@ -320,7 +338,7 @@ canvas.addEventListener("wheel", e => { e.preventDefault(); zoome(e.deltaY < 0 ?
 function gebaeudeBei(px, py) {
   for (const hoch of [0, 30, 60]) {
     const d = dingBei(...welt(px, py + hoch * kam.z).map(Math.round));
-    if (d && d.art !== "leuchtfeuer" && d.art !== "ruine" && d.art !== "hoehle" && GEBAEUDE.includes(d.art)) return d;
+    if (d && d.art !== "leuchtfeuer" && !ORTE.includes(d.art) && GEBAEUDE.includes(d.art)) return d;
   }
   return null;
 }

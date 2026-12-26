@@ -53,7 +53,6 @@ body.start #meldung{top:110px}
 #karten button{flex:0 0 104px;padding:5px 3px;font-size:13px;line-height:1.2}
 #karten button span{display:block;font-size:24px}
 #karten button small{font-size:11.5px}
-#a-befehle button:last-child{grid-column:span 2}
 @media (max-width:1000px){#uhr{left:auto;transform:none;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 56px)}#meldung{top:calc(max(10px,env(safe-area-inset-top)) + 180px)}}
 .blatt{left:10px;right:240px;bottom:max(10px,env(safe-area-inset-bottom));max-width:720px;margin:0 auto;padding:12px 14px;max-height:45vh;overflow:auto}
 @media (max-width:760px){.blatt{right:154px}}
@@ -65,6 +64,7 @@ body.start #meldung{top:110px}
 #a-info{flex:1;min-width:0}
 .reihe{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
 .reihe button{flex:1 1 130px}
+#a-sammeln button{flex:1 1 0;padding:6px 2px;white-space:nowrap;font-size:14px}
 #reiter button{flex:1 1 90px}
 .kopf{display:flex;justify-content:space-between;align-items:center;font-size:1.1rem;gap:10px}
 .klein{font-size:13px;opacity:.75}
@@ -123,7 +123,7 @@ dialog .gruppe{margin-top:16px}
       <div class="balken">💧<span><i id="a-durst"></i></span></div>
       <div class="balken">💤<span><i id="a-wach"></i></span></div>
     </div>
-    <div class="klein" style="margin-top:8px">Tippe auf ein Ziel, um loszuschicken.</div>
+    <div class="reihe" id="a-sammeln" style="flex-wrap:nowrap;margin-top:8px"><button data-beruf="holz">🪵 Holz</button><button data-beruf="essen">🍞 Essen</button><button data-beruf="stein">🪨 Stein</button><button data-beruf="gold">🪙 Gold</button></div>
   </div>
 </div>
 <canvas id="karte" width="400" height="204" aria-label="Übersichtskarte"></canvas>
@@ -142,6 +142,7 @@ dialog .gruppe{margin-top:16px}
   <p><b>Lager:</b> Steht ein Holzlager, Speicher oder Erzlager, bringen die Leute alles dorthin. Tippe darauf, um es einzusammeln.</p>
   <p><b>Nachts</b> ist nur der Feuerschein sicher. Wer draußen erwischt wird, kämpft, flieht oder stirbt. <b>Wachen</b> und <b>Bogenschützen</b> (am Wachhaus) beschützen euch und erobern Ruinen.</p>
   <p><b>Zeitalter:</b> Am Lagerfeuer. Jedes bringt neue Gebäude. <b>Höhlen</b> (schwarz auf der Karte) erforschen Wachen.</p>
+  <p><b>Nebel:</b> Wachen ins Dunkle der Karte schicken, um Dörfer, Nester und mehr zu finden.</p>
   <p><b>Gebäude und Feuer</b> antippen, um dort etwas zu tun.</p>
   <p class="klein">Karte mit einem Finger schieben, mit zwei Fingern zoomen. Die Aufgabe links zeigt dir den nächsten Schritt.</p>
   <div class="gruppe" style="display:flex;gap:8px;flex-wrap:wrap"><button id="weiter" class="an">Weiter</button><button id="nacht">🌙 Nacht ansehen</button><button id="ton">🔊 Ton</button><button id="laufen">⏳</button><button id="neu">Neu beginnen</button></div>
@@ -157,6 +158,7 @@ dialog .gruppe{margin-top:16px}
 <script src="js/kampf.js"></script>
 <script src="js/lager.js"></script>
 <script src="js/reich.js"></script>
+<script src="js/orte.js"></script>
 <script src="js/aufgaben.js"></script>
 <script src="js/bedienung.js"></script>
 </body>

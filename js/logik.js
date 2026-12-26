@@ -171,7 +171,7 @@ function sperrtEin(neu) {
   while (rand.length) { const [x, y] = rand.pop(); for (const [a, b] of schritte(x, y)) { const k = nr(x + a, y + b); if (!gesehen.has(k)) { gesehen.add(k); rand.push([x + a, y + b]); } } }
   const erreichbar = d => { const g = groesseVon(d); for (let j = -1; j <= g; j++) for (let i = -1; i <= g; i++) if (gesehen.has(nr(d.x + i, d.y + j))) return true; return false; };
   const eng = S.leute.some(l => { const x = Math.round(l.x), y = Math.round(l.y); return begehbar(x, y) && !gesehen.has(nr(x, y)); })
-    || S.dinge.some(d => (GEBAEUDE.includes(d.art) && d.art !== "ruine" && d.art !== "hoehle" || d.art === "bau") && !erreichbar(d));
+    || S.dinge.some(d => (GEBAEUDE.includes(d.art) && !ORTE.includes(d.art) || d.art === "bau") && !erreichbar(d));
   const draussen = [...gesehen].some(k => { const x = ((k + 2048) % 4096 + 4096) % 4096 - 2048, y = (k - x) / 4096; return Math.hypot(x - MITTE, y - MITTE) > 14; });
   nimm(neu);
   return eng || !draussen;
@@ -322,6 +322,7 @@ function lebe(l, i, dt) {
 
   if (!a) { if (weit(l, wx, wy) > .2) { const h = l.heim || (l.heim = {}); if (reise(l, h, dt, tempo, Math.round(wx), Math.round(wy), 1, [wx, wy]) !== false) l.heim = null; } return; }
   l.heim = null;
+  if (a.art === "erkunden") return erkunde(l, a, dt, tempo);
   if (a.art === "gehen") { if (!unterwegs(reise(l, a, dt, tempo, a.x, a.y, 1)) && (a.da = true) && (a.zeit += dt) > 20) weg(); return; }
   if (a.art === "bringen") {
     if (!l.last) return weg();
@@ -461,7 +462,7 @@ function schritt(dt) {
       if (!belegt(x, y) && !gebauterWeg(x, y)) { lege({art:"reisig", x, y, ruhe:0, menge:VORRAT.reisig}); break; }
     }
   }
-  nachtSchritt(dt); tierSchritt(dt); kampfSchritt(dt); reichSchritt();
+  nachtSchritt(dt); tierSchritt(dt); kampfSchritt(dt); reichSchritt(); orteSchritt(dt);
   if ((verblasst += dt) > 25) { verblasst = 0; for (const k in S.pfad) if (S.pfad[k] > 0 && --S.pfad[k] <= 0) delete S.pfad[k]; }
   S.leute.forEach((l, i) => lebe(l, i, dt));
 

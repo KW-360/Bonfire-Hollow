@@ -67,6 +67,6 @@ function maleMonster(m, u, v) {
 // Leuchtende Augen: die der Monster und ab und zu ein Paar im Wald.
 function maleAugen() {
   const augen = (x, y, hoch, c, a) => { const [px, py] = schirm(x, y), z = kam.z, b = py - hoch * z; schein(px, b, 16 * z, `rgba(${c},${.5 * a})`); for (const s of [-1, 1]) oval(px + s * 5 * z, b, 2.6 * z, 1.8 * z, `rgba(${c},${a})`); };
-  for (const m of MONSTER) augen(m.x, m.y, (m.art === "wurzel" ? 36 : m.art === "hund" ? 18 : m.art === "riese" ? 70 : 28) - 4 - Math.sin(t * 4 + m.n) * 3, m.art === "wurzel" ? "150,255,90" : "255,70,60", nacht);
+  for (const m of MONSTER) if (erkundet(m.x, m.y)) augen(m.x, m.y, (m.art === "wurzel" ? 36 : m.art === "hund" ? 18 : m.art === "riese" ? 70 : 28) - 4 - Math.sin(t * 4 + m.n) * 3, m.art === "wurzel" ? "150,255,90" : "255,70,60", nacht);
   for (let i = 0; i < 5; i++) { const p = (t * .11 + i * .37) % 1; if (p > .35) continue; const k = Math.floor(t * .11 + i * .37), w = k * 2.4 + i * 1.3, r = radius() + 2.5 + (k + i) % 3; augen(MITTE + Math.cos(w) * r, MITTE + Math.sin(w) * r, 14, "255,214,90", nacht * Math.sin(p / .35 * 3.14)); }
 }

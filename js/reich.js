@@ -161,7 +161,7 @@ function nachholen() {
 // Ältere Spielstände auf den neuen Stand bringen.
 function ergaenze() {
   for (const l of S.leute) { l.jahre ??= 18 + Math.floor(Math.random() * 17); }
-  if (!S.start) { setzeFluss(); setzeHoehlen(); }
+  if (!S.start) { setzeFluss(); setzeHoehlen(); setzeOrte(); }
 }
 
 /* ----- Bilder ----- */

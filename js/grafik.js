@@ -212,6 +212,7 @@ function maleDing(d, u, v) {
   else if (d.art === "reisig") setze("reisig", u, v);
   else if (d.art === "grab") { schatten(u, v + 4, 14, 6); setze("grab", u, v); }
   else if (d.art === "ruine") { schatten(u, v + 8, 80, 34); setze("ruine", u, v); }
+  else if (d.art === "dorf" || d.art === "nest") { schatten(u, v + 8, 90, 34); setze(d.leer ? d.art + "_leer" : d.art, u, v); }
   else if (d.art === "hoehle") { schatten(u, v + 8, 90, 34); setze("hoehle", u, v); }
   else if (d.art === "apfel") {
     schatten(u, v, 30, 12); g.save(); g.translate(u, v); g.rotate(Math.sin(t * 1.3 + d.x * 2 + d.y) * .012); g.globalAlpha = verdeckt(u, v) ? .45 : 1;
@@ -468,6 +469,7 @@ function zeichne(jetzt) {
   for (const d of zierde) if (im(d.x, d.y)) liste.push({k:d.x + d.y, d, x:d.x, y:d.y});
   for (const d of nahe) if (d.art !== "wasser") { const [x, y] = mitte(d); liste.push({k:d.art === "beet" ? x + y - .6 : x + y, d, x, y}); }
   if (S.start !== "ort") liste.push({k:MITTE * 2, feuer:true, x:MITTE, y:MITTE});
+  if (S.haendler) liste.push({k:S.haendler.x + S.haendler.y, haendler:true, x:S.haendler.x, y:S.haendler.y});
   for (const m of feinde()) if (im(m.x, m.y)) liste.push({k:m.x + m.y + (m.art === "schuetze" ? .8 : 0), m, x:m.x, y:m.y});
   for (const h of S.tiere) if (im(h.x, h.y)) liste.push({k:h.x + h.y, h, x:h.x, y:h.y});
   S.leute.forEach((l, i) => liste.push({k:l.x + l.y, l, i, x:l.x, y:l.y}));
@@ -481,7 +483,7 @@ function zeichne(jetzt) {
     if (e.feuer) { maleFeuer(u, v); if (S.ausbau) balken(u, v + 34, S.ausbau.fort / dauer(S.ausbau)); }
     else if (e.d) maleDing(e.d, u, v);
     else if (e.sturz) { const p = klemm((t - e.sturz.t0) / 1.1); maleBaum({x:e.x, y:e.y}, u, v, e.sturz.seite * 1.5 * p ** 2.4, 1 - klemm((t - e.sturz.t0 - 1.1) / .5)); }
-    else if (e.m) maleFeind(e.m, u, v);
+    else if (e.haendler) maleHaendler(u, v); else if (e.m) maleFeind(e.m, u, v);
     else if (e.h) maleTier(e.h, u, v);
     else maleMensch(e.l, e.i, u, v);
   }
@@ -490,6 +492,7 @@ function zeichne(jetzt) {
 
   if (S.start === "ort") return;
   maleLicht();
+  maleNebel();
 
   g.save(); g.globalCompositeOperation = "lighter";
   const [px, py] = schirm(MITTE, MITTE), st = (.4 + .6 * klemm(S.glut / 60)) * (1 + Math.sin(t * 11) * .03);

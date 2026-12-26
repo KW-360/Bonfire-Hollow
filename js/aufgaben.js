@@ -24,7 +24,7 @@ const AUFGABEN = [
   {titel:"Hole Stein", hilfe:"Schicke jemanden zu den Felsen.", fertig:() => arbeitet("stein") || S.stein >= 30, zeig:() => schicke("fels")},
   {titel:"Hole Gold", hilfe:"Die glitzernden Felsen sind Gold.", fertig:() => S.gold >= 10 || hat("wachhaus"), zeig:() => arbeitet("gold") ? null : schicke("gold")},
   {titel:"Teile eine Wache ein", hilfe:"Tippe auf das Wachhaus.", fertig:() => arbeitet("wache"), zeig:() => hausDing?.art === "wachhaus" ? {knopf:"h-wache"} : (d => d && {feld:[d.x + .5, d.y + .5], hoch:150})(S.dinge.find(d => d.art === "wachhaus"))},
-  {titel:"Erobere die erste Ruine", hilfe:"Wachen wählen und auf die Ruine tippen (violett auf der Karte).", fertig:() => S.dinge.some(d => d.art === "ruine" && d.leer), zeig:() => (d => d && {feld:[d.x + .5, d.y + .5], hoch:110})(S.dinge.find(d => d.art === "ruine" && d.stark === 2))},
+  {titel:"Erobere die erste Ruine", hilfe:"Wachen ins Unbekannte schicken, bis eine Ruine auftaucht. Dann angreifen.", fertig:() => S.dinge.some(d => d.art === "ruine" && d.leer), zeig:() => (d => d && {feld:[d.x + .5, d.y + .5], hoch:110})(S.dinge.find(d => d.art === "ruine" && d.stark === 2 && erkundet(d.x, d.y)))},
   {titel:"Erreiche die Dorfzeit", hilfe:"Baue 4 Gebäude, dann tippe auf das Lagerfeuer.", fertig:() => epoche() >= 1, zeig:() => hausDing === "feuer" ? {knopf:"h-epoche"} : {feld:[MITTE, MITTE], hoch:120}},
   {titel:"Vergrößere das Feuer", hilfe:"Tippe auf das Lagerfeuer.", fertig:() => S.stufe >= 2 || !!S.ausbau, zeig:() => hausDing === "feuer" ? {knopf:"h-feuer"} : {feld:[MITTE, MITTE], hoch:120}},
   {titel:"Breite dich aus", hilfe:"Baue ein Leuchtfeuer am Rand des Lichts.", fertig:() => LEUCHTEN.length > 0, zeig:() => baueHin("leuchtfeuer")},
@@ -37,6 +37,7 @@ function warnungText() {
   if (S.essen < 3) return "⚠️ Das Essen ist aus.";
   if (S.dinge.some(d => SPEICHER[d.art] && fuellung(d) >= KAP)) return "📦 Ein Lager ist voll. Tippe darauf.";
   if (S.leute.some(l => l.getroffen)) return "⚔️ Deine Leute werden angegriffen!";
+  if (S.blutAktiv !== undefined) return "🩸 Blutmond!";
   if (MONSTER.length) return "👁️ Etwas schleicht im Dunkeln.";
   return "";
 }
