@@ -33,3 +33,9 @@ Unten ist die Bauleiste (Wohnen, Nahrung, Rohstoffe, Kampf). Holzlager, Speicher
 Vier Zeitalter, Minen und Holzhain, Fluss und vier Landschaften, Höhlen mit Schätzen, Kinder und Alter. Im Menü lässt sich einstellen, ob die Arbeit weiterläuft, während du weg bist.
 
 Nebel verdeckt Unbekanntes. Draußen warten verlassene Dörfer und Monsternester, dazu fahrende Händler und Blutmond-Nächte.
+
+## Feuer, Mauern, Arbeit
+
+- 26 Monster (`js/monsterbilder.js`), jede Nacht eine andere Mischung; sie greifen das Feuer an.
+- Palisade, Steinmauer, Tor (ziehen wie in Age of Empires), Wachturm, Feuerschale.
+- Arbeitsgebäude wirken nur mit eingesetzten Leuten (`js/herz.js`).

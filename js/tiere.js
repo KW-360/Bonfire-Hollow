@@ -28,6 +28,7 @@ function tierSchritt(dt) {
   if ((hofUhr += dt) < 90) return;
   hofUhr = 0;
   const eier = S.tiere.filter(t => t.zahm && t.art === "huhn").length, milch = 2 * S.tiere.filter(t => t.zahm && t.art === "kuh").length;
+  if (!besetzt("stall")) return;              // ohne Leute im Stall wird nichts geholt
   if (eier) liefere("Eier", eier); if (milch) liefere("Milch", milch);
   S.wolle += S.tiere.filter(t => t.zahm && t.art === "schaf").length;
   for (const d of S.dinge) if (d.art === "stall") for (const art of ["huhn","schaf","kuh"]) {
@@ -49,7 +50,7 @@ const jaeger = (t, l) => S.leute.some(o => o !== l && o.tun?.art === "jagen" && 
 const jagdAuftrag = (l, t, befehl) => ({art:"jagen", tier:t.nr, x:Math.round(t.x), y:Math.round(t.y), zeit:0, befehl});
 // Mit Jagdhütte suchen sich Nahrungssammler selbst Wild.
 function jagdZiel(l) {
-  if (!S.dinge.some(d => d.art === "jagdhuette") || Math.random() < .5) return null;
+  if (arbeitsplatz(l)?.art !== "jagdhuette") return null;
   let ziel = null, nah = 1e9;
   for (const t of S.tiere) if (!t.zahm && imLicht(t.x, t.y) && !jaeger(t, l)) { const e = Math.hypot(t.x - l.x, t.y - l.y); if (e < nah) { nah = e; ziel = t; } }
   return ziel && jagdAuftrag(l, ziel);
@@ -77,7 +78,7 @@ function tierBei(px, py) {
 function schickeJagen(t) {
   if (!gewaehlt) return melde(`${TIER[t.art].name}: ${TIER[t.art].fleisch} Fleisch. Wähle zuerst jemanden aus.`);
   if (!imLicht(t.x, t.y)) return melde("Das Tier ist im Dunkeln. Baue ein Leuchtfeuer in die Nähe.");
-  for (const l of gewaehlte) { l.beruf = "essen"; l.tun = jagdAuftrag(l, t, true); l.pause = 0; l.traegt = false; }
+  for (const l of gewaehlte) { l.stelle = null; l.beruf = "essen"; l.tun = jagdAuftrag(l, t, true); l.pause = 0; l.traegt = false; }
   melde(`Auf die Jagd: ${TIER[t.art].name}.`); anzeige();
 }
 

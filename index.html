@@ -75,6 +75,12 @@ body.start #meldung{top:110px}
 .balken i{display:block;height:100%}
 #setzen{position:fixed;display:flex;gap:10px;padding:8px;transform:translateX(-50%);z-index:2}
 #setzen[hidden]{display:none}
+#s-preis{align-self:center;font-weight:700;white-space:nowrap}
+#s-preis:empty{display:none}
+#schreck{position:fixed;right:12px;top:130px;width:170px;padding:8px;text-align:center;background:radial-gradient(#2b3148,#07080d);border:2px solid #8a2a22;border-radius:14px;box-shadow:0 0 30px #000;pointer-events:none;opacity:0;transform:translateX(30px) scale(.9);transition:.35s;z-index:3}
+#schreck.da{opacity:1;transform:none}
+#schreck canvas{position:static;width:100%;height:auto}
+#schreck b{color:#ffb25c}
 #setzen button{width:62px;font-size:22px}
 .zeig{animation:zeig 1s ease-in-out infinite}
 @keyframes zeig{50%{box-shadow:0 0 0 7px #ffe27acc}}
@@ -130,7 +136,8 @@ dialog .gruppe{margin-top:16px}
   </div>
 </div>
 <canvas id="karte" width="400" height="204" aria-label="Übersichtskarte"></canvas>
-<div id="setzen" class="tafel" hidden><button id="s-ja" class="gut" aria-label="Hier bauen">✓</button><button id="s-nein" class="weg" aria-label="Abbrechen">✕</button></div>
+<div id="schreck"><canvas id="schreck-bild" width="250" height="290"></canvas><b id="schreck-name"></b></div>
+<div id="setzen" class="tafel" hidden><span id="s-preis"></span><button id="s-ja" class="gut" aria-label="Hier bauen">✓</button><button id="s-nein" class="weg" aria-label="Abbrechen">✕</button></div>
 <dialog id="innen">
   <div class="kopf"><b id="i-name"></b><button id="i-zu" aria-label="Schließen">✕</button></div>
   <canvas id="i-bild" width="720" height="600"></canvas>
@@ -146,6 +153,7 @@ dialog .gruppe{margin-top:16px}
   <p><b>Nachts</b> ist nur der Feuerschein sicher. Wer draußen erwischt wird, kämpft, flieht oder stirbt. <b>Wachen</b> und <b>Bogenschützen</b> (am Wachhaus) beschützen euch und erobern Ruinen.</p>
   <p><b>Zeitalter:</b> Am Lagerfeuer. Jedes bringt neue Gebäude. <b>Höhlen</b> (schwarz auf der Karte) erforschen Wachen.</p>
   <p><b>Nebel:</b> Wachen ins Dunkle der Karte schicken, um Dörfer, Nester und mehr zu finden.</p>
+  <p><b>Das Feuer</b> ist euer Herz: Die Monster wollen es löschen. <b>Mauern</b> (unten bei Kampf) halten sie auf. <b>Arbeitsgebäude</b> brauchen Leute.</p>
   <p><b>Gebäude und Feuer</b> antippen, um dort etwas zu tun.</p>
   <p class="klein">Karte mit einem Finger schieben, mit zwei Fingern zoomen. Die Aufgabe links zeigt dir den nächsten Schritt.</p>
   <div class="gruppe" style="display:flex;gap:8px;flex-wrap:wrap"><button id="weiter" class="an">Weiter</button><button id="nacht">🌙 Nacht ansehen</button><button id="ton">🔊 Ton</button><button id="laufen">⏳</button><button id="neu">Neu beginnen</button></div>
@@ -162,6 +170,8 @@ dialog .gruppe{margin-top:16px}
 <script src="js/lager.js"></script>
 <script src="js/reich.js"></script>
 <script src="js/orte.js"></script>
+<script src="js/monsterbilder.js"></script>
+<script src="js/herz.js"></script>
 <script src="js/aufgaben.js"></script>
 <script src="js/bedienung.js"></script>
 </body>

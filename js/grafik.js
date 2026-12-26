@@ -213,6 +213,7 @@ function maleDing(d, u, v) {
   else if (d.art === "grab") { schatten(u, v + 4, 14, 6); setze("grab", u, v); }
   else if (d.art === "ruine") { schatten(u, v + 8, 80, 34); setze("ruine", u, v); }
   else if (d.art === "dorf" || d.art === "nest") { schatten(u, v + 8, 90, 34); setze(d.leer ? d.art + "_leer" : d.art, u, v); }
+  else if (MAUERLEBEN[d.art]) maleMauer(d, u, v);
   else if (d.art === "hoehle") { schatten(u, v + 8, 90, 34); setze("hoehle", u, v); }
   else if (d.art === "apfel") {
     schatten(u, v, 30, 12); g.save(); g.translate(u, v); g.rotate(Math.sin(t * 1.3 + d.x * 2 + d.y) * .012); g.globalAlpha = verdeckt(u, v) ? .45 : 1;
@@ -446,6 +447,7 @@ function maleLicht() {
   const innen = mischfarbe([255,255,255], [255,232,196], nacht), aussen = mischfarbe([255,255,255], [150,104,100], nacht);
   fleck(MITTE, MITTE, radius() + Math.sin(t * 7) * .08, innen, aussen);
   for (const d of LEUCHTEN) fleck(d.x, d.y, 6, innen, aussen);
+  for (const d of SCHALEN) fleck(d.x, d.y, 2.6, innen, aussen);
   for (const l of S.leute) if (l.beruf === "wache" && l.fackel > 0 && nacht > .3 && !drinnen(l)) fleck(l.x, l.y, 1.2 + l.fackel / 80, innen, aussen);
   g.save(); g.globalCompositeOperation = "multiply"; g.drawImage(licht, 0, 0, W, H); g.restore();
 }

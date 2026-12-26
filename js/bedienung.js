@@ -13,7 +13,7 @@ const knopf = (text, tun, klasse = "") => { const b = document.createElement("bu
 const preis = k => [k.holz && k.holz + " 🪵", k.essen && k.essen + " 🍞", k.stein && k.stein + " 🪨", k.gold && k.gold + " 🪙", k.xp && k.xp + " ⭐"].filter(Boolean).join(" · ");
 
 /* ---------- Baumenü und Platzieren ---------- */
-const GRUPPEN = {Wohnen:["huette","brunnen","latrine"], Nahrung:["kornspeicher","beet","fischerhuette","jagdhuette","stall","muehle","baeckerei"], Rohstoffe:["holzlager","erzlager","holzhain","steinmine","goldmine","lager","werkbank"], Kampf:["wachhaus","leuchtfeuer"]};
+const GRUPPEN = {Wohnen:["huette","brunnen","latrine"], Nahrung:["kornspeicher","beet","fischerhuette","jagdhuette","stall","muehle","baeckerei"], Rohstoffe:["holzlager","erzlager","holzhain","steinmine","goldmine","lager","werkbank"], Kampf:["wachhaus","palisade","mauer","tor","wachturm","feuerschale","leuchtfeuer"]};
 const REITERBILD = {Wohnen:"🏠", Nahrung:"🍞", Rohstoffe:"🪵", Kampf:"⚔️"};
 let reiter = "Wohnen", plan = null;
 for (const name of Object.keys(GRUPPEN)) { const e = knopf(`${REITERBILD[name]} ${name}`, () => { reiter = name; zeigeKarten(); anzeige(); }); e.dataset.g = name; $("reiter").append(e); }
@@ -41,6 +41,10 @@ function warumNicht() {
 }
 function waehleBau(k) {
   if (gesperrt(k)) return melde(`${BAUTEN[k].name} gibt es ab der ${EPOCHEN[AB[k]].name}. Tippe auf das Lagerfeuer.`);
+  if (sofort(k)) {
+    const [x, y] = welt(W / 2, H / 2 - 60).map(Math.round); wahl = k; plan = {x, y, x2:x, y2:y};
+    melde(istMauer(k) ? "Tippe auf den Anfang und ziehe die Mauer. ✓ baut, ✕ beendet." : "Tippe auf die Stelle, dann ✓."); return anzeige();
+  }
   if (!reicht(BAUTEN[k])) return melde(`${BAUTEN[k].name} (${BAUTEN[k].hilfe}): dafür fehlt noch ${preis(BAUTEN[k])}.`);
   wahl = k;
   // Vorschlag: die freie Stelle, die der Bildmitte am nächsten liegt.
@@ -51,7 +55,7 @@ function waehleBau(k) {
   anzeige();
 }
 function brichAb() { wahl = null; plan = null; }
-function setzeAuf(px, py) { const [wx, wy] = welt(px, py), o = (BAUTEN[wahl].g - 1) / 2; plan = {x:Math.round(wx - o), y:Math.round(wy - o)}; }
+function setzeAuf(px, py) { if (sofort(wahl)) { const [x, y] = welt(px, py).map(Math.round); plan = {x, y, x2:x, y2:y}; return; } const [wx, wy] = welt(px, py), o = (BAUTEN[wahl].g - 1) / 2; plan = {x:Math.round(wx - o), y:Math.round(wy - o)}; }
 const planMitte = () => { const o = (BAUTEN[wahl].g - 1) / 2; return schirm(plan.x + o, plan.y + o); };
 
 // Jemand soll sich um die neue Baustelle kümmern: am liebsten wer nichts zu tun hat.
@@ -72,13 +76,15 @@ function baue() {
   holeBauer(x, y);
   brichAb(); anzeige(); sichern();
 }
-$("s-ja").onclick = () => S.start ? startJa() : baue();
+$("s-ja").onclick = () => S.start ? startJa() : sofort(wahl) ? baueMauer() : baue();
 $("s-nein").onclick = () => { brichAb(); anzeige(); };
 
 // Vorschau des Gebäudes auf dem Feld
 function maleVorschau() {
   if (S.start === "ort") return;
-  if (!wahl || !plan) { $("setzen").hidden = true; return; }
+  if (!wahl || !plan) { $("setzen").hidden = true; setze$("s-preis", ""); return; }
+  if (sofort(wahl)) return maleMauerPlan();
+  setze$("s-preis", "");
   $("s-nein").hidden = !!S.start;
   const b = BAUTEN[wahl], gut = !warumNicht(), z = kam.z;
   g.save(); g.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -93,7 +99,7 @@ function maleVorschau() {
 
 /* ---------- Gebäude und Feuer antippen ---------- */
 let hausDing = null;
-const TEXTE = {huette:"Hier schlafen deine Leute.", lager:"Hier verbesserst du Werkzeuge.", wachhaus:"Wachen beschützen euch nachts.", muehle:"Mahlt Weizen. Mit einer Bäckerei wird Brot daraus.", baeckerei:"Backt Brot. Braucht dazu die Mühle.", fischerhuette:"Nahrungssammler angeln hier.", jagdhuette:"Nahrungssammler gehen von selbst auf die Jagd.", brunnen:"Frisches Wasser.", holzhain:"Holzsammler ernten hier. Die Bäume wachsen nach.", steinmine:"Steinsammler fördern hier ohne Ende.", goldmine:"Goldsammler fördern hier ohne Ende.", latrine:"Wer muss, geht hierher statt ins Gebüsch.", werkbank:"Alle sammeln schneller."};
+const TEXTE = {huette:"Hier schlafen deine Leute.", lager:"Hier verbesserst du Werkzeuge.", wachhaus:"Wachen beschützen euch nachts.", muehle:"Mahlt Weizen. Mit einer Bäckerei wird Brot daraus.", baeckerei:"Backt Brot. Braucht dazu die Mühle.", fischerhuette:"Nahrungssammler angeln hier.", jagdhuette:"Nahrungssammler gehen von selbst auf die Jagd.", brunnen:"Frisches Wasser.", holzhain:"Holzsammler ernten hier. Die Bäume wachsen nach.", steinmine:"Steinsammler fördern hier ohne Ende.", goldmine:"Goldsammler fördern hier ohne Ende.", latrine:"Wer muss, geht hierher statt ins Gebüsch.", werkbank:"Mit einem Arbeiter sammeln alle schneller.", wachturm:"Der Schütze hier schießt auf alles, was nahe kommt.", palisade:"Hält Monster auf, bis sie durchbrechen.", mauer:"Starker Schutz gegen Monster.", tor:"Deine Leute gehen durch, Monster nicht.", feuerschale:"Licht an der Mauer. Verbrennt, was zu nahe kommt."};
 function oeffneHaus(d) { schliesseBlaetter(); hausDing = d; $("haus").hidden = false; zeigeHaus(); }
 $("h-zu").onclick = () => { schliesseBlaetter(); };
 function wacheEinteilen(richtung) {
@@ -101,13 +107,20 @@ function wacheEinteilen(richtung) {
   const passend = S.leute.filter(l => !istKind(l)).filter(l => richtung > 0 ? l.beruf !== "wache" : l.beruf === "wache");
   passend.sort((a, b) => !!a.beruf - !!b.beruf);
   const l = passend[0]; if (!l) return melde("Niemand da.");
-  l.beruf = richtung > 0 ? "wache" : null; l.tun = null; l.pause = 0; l.traegt = false; l.ort = null;
+  l.stelle = null; l.beruf = richtung > 0 ? "wache" : null; l.tun = null; l.pause = 0; l.traegt = false; l.ort = null;
   melde(richtung > 0 ? l.name + " hält jetzt Wache." : l.name + " ist wieder frei.");
 }
 function hausKnoepfe(d) {
   if (d === "haendler") return haendlerKnoepfe();
   const liste = [];
+  if (MAUERLEBEN[d.art]) return [{text:"🔨 Abreißen<small>Platz wieder frei</small>", tun:() => { nimm(d); schliesseBlaetter(); sichern(); }}];
+  if (PLATZ[d.art]) {
+    const n = arbeiter(d).length;
+    liste.push({id:"h-rein", text:`👤 Arbeiter einsetzen<small>${n} von ${PLATZ[d.art]}</small>`, klasse:"gut", aus:n >= PLATZ[d.art], tun:() => stelleArbeiter(d, 1)});
+    if (n) liste.push({text:`➖ Abziehen<small>${arbeiter(d).map(l => l.name).join(", ")}</small>`, tun:() => stelleArbeiter(d, -1)});
+  }
   if (d === "feuer") {
+    liste.push({id:"h-lodern", text:`🔥 Auflodern<small>15 🪵 · stößt Monster zurück</small>`, klasse:"gut", aus:S.holz < 15 || uhr < loderBis, tun:auflodern});
     const n = FEUER[S.stufe + 1], zeit = epochenKnopf(); if (zeit) liste.push(zeit);
     if (S.ausbau) liste.push({text:`🔥 Wird ausgebaut<small>${Math.floor(100 * S.ausbau.fort / dauer(S.ausbau))} %</small>`, aus:true});
     else if (n) liste.push({id:"h-feuer", text:`🔥 Feuer vergrößern<small>${preis(n)} · mehr Licht</small>`, aus:!reicht(n), tun:() => { zahle(n); S.ausbau = {fort:0, material:false}; holeBauer(MITTE, MITTE); sichern(); }});
@@ -129,11 +142,11 @@ function hausKnoepfe(d) {
     liste.push({id:"h-wache", text:`🛡️ Wache einteilen<small>${n} von ${wachPlaetze()} · ⭐ ${S.xp}</small>`, aus:n >= wachPlaetze(), tun:() => wacheEinteilen(1)});
     const schuetzen = S.leute.filter(l => l.beruf === "wache" && l.bogen).length, kosten = {holz:20, gold:10};
     const kandidat = S.leute.find(l => l.beruf === "wache" && !l.bogen) || (n < wachPlaetze() && (S.leute.find(l => !l.beruf && !istKind(l)) || S.leute.find(l => l.beruf !== "wache" && !istKind(l))));
-    liste.push({id:"h-bogen", text:`🏹 Bogenschütze<small>${preis(kosten)} · ${schuetzen} im Dienst</small>`, aus:!kandidat || !reicht(kosten), tun:() => { zahle(kosten); Object.assign(kandidat, {beruf:"wache", bogen:true, tun:null, pause:0, last:null, traegt:false, ort:null}); melde(kandidat.name + " schießt jetzt mit dem Bogen."); sichern(); }});
+    liste.push({id:"h-bogen", text:`🏹 Bogenschütze<small>${preis(kosten)} · ${schuetzen} im Dienst</small>`, aus:!kandidat || !reicht(kosten), tun:() => { zahle(kosten); Object.assign(kandidat, {stelle:null, beruf:"wache", bogen:true, tun:null, pause:0, last:null, traegt:false, ort:null}); melde(kandidat.name + " schießt jetzt mit dem Bogen."); sichern(); }});
     if (n) liste.push({id:"h-alle", text:"⚔️ Wachen wählen<small>zum Losschicken</small>", tun:() => { schliesseBlaetter(); gewaehlte = S.leute.filter(l => l.beruf === "wache"); gewaehlt = gewaehlte[0] || null; $("auswahl").hidden = !gewaehlt; }});
     if (n) liste.push({text:"Wache entlassen<small>wird wieder frei</small>", tun:() => wacheEinteilen(-1)});
   }
-  if (d.art !== "brunnen" && d.art !== "leuchtfeuer" && !SPEICHER[d.art] && !["holzhain","steinmine","goldmine"].includes(d.art)) liste.push({text:"👀 Hineinschauen<small>wer ist drin?</small>", tun:() => { schliesseBlaetter(); oeffne(d); }});
+  if (d.art !== "brunnen" && d.art !== "leuchtfeuer" && !SPEICHER[d.art] && !["holzhain","steinmine","goldmine","wachturm"].includes(d.art)) liste.push({text:"👀 Hineinschauen<small>wer ist drin?</small>", tun:() => { schliesseBlaetter(); oeffne(d); }});
   return liste;
 }
 function zeigeHaus() {
@@ -202,6 +215,7 @@ function maleKarte() {
   const nebelDrauf = () => { if (!gesehen) return; kg.save(); kg.transform(K, K / 2, -K, K / 2, 200, 2); kg.drawImage(nebelBild, -RAND, -RAND); kg.restore(); };
   kg.beginPath(); for (const p of [[0,0],[N,0],[N,N],[0,N]]) kg.lineTo(...kp(...p)); kg.closePath(); kg.fillStyle = "#3f5c26"; kg.fill();
   kg.fillStyle = "#86b24e"; for (const [x, y, r] of [[MITTE, MITTE, radius()], ...LEUCHTEN.map(d => [d.x, d.y, 6])]) { const [u, v] = kp(x, y); kg.beginPath(); kg.ellipse(u, v, r * K * 1.41, r * K * .71, 0, 0, 7); kg.fill(); }
+  for (const d of S.dinge) if (MAUERLEBEN[d.art]) punkt(d.x, d.y, "#d8d2c0", 3);
   for (const d of S.dinge) if (KARTENFARBE[d.art]) punkt(d.x, d.y, KARTENFARBE[d.art], 3); else if (GEBAEUDE.includes(d.art) || d.art === "bau") punkt(d.x, d.y, "#e8743a", 6);
   for (const d of S.dinge) if (d.art === "nest" || d.art === "dorf") punkt(d.x, d.y, d.leer ? "#666" : d.art === "nest" ? "#ff5ad0" : "#ffe27a", 9);
   punkt(MITTE, MITTE, "#ffb020", 8);
@@ -238,6 +252,8 @@ function befiehl(x, y) {
   if (gewaehlte.every(istKind)) return melde("Kinder arbeiten noch nicht.");
   for (const l of gewaehlte.filter(l => !istKind(l))) {
     let a;
+    if (PLATZ[d?.art]) { if (stelleEin(l, d)) text = "arbeitet jetzt hier"; continue; }
+    l.stelle = null;
     if (feuer && S.ausbau) { a = auftrag("bauen", MITTE, MITTE, true); text = "baut das Feuer aus"; }
     else if (d?.art === "bau") { a = auftrag("bauen", x, y, true); text = "geht bauen"; }
     else if (istErntbar(d)) { l.beruf = ART_VON[d.art]; l.ort = [x, y]; l.ohne = false; a = auftrag("sammeln", x, y, true); text = "sammelt " + BERUFE[l.beruf].name; }
@@ -245,7 +261,6 @@ function befiehl(x, y) {
     else if (d?.art === "wasser" || d?.art === "brunnen") { a = auftrag("trinken", x, y, true); text = "geht trinken"; }
     else if (d?.art === "huette") { a = auftrag("schlafen", x, y, true); text = "geht schlafen"; }
     else if (d?.art === "latrine") { a = auftrag("klo", x, y, true); text = "geht zur Latrine"; }
-    else if (["werkbank","muehle","baeckerei","stall"].includes(d?.art)) { l.beruf = null; a = auftrag("werkeln", x, y, true); text = "geht arbeiten"; }
     else if (d?.art === "wachhaus") {
       if (l.beruf !== "wache" && S.leute.filter(o => o.beruf === "wache").length >= wachPlaetze()) { melde("Alle Wachplätze sind besetzt."); continue; }
       l.beruf = "wache"; l.tun = null; l.pause = 0; text = "ist jetzt Wache"; continue;
@@ -287,6 +302,8 @@ function tippe(px, py) {
   const ziel = !unbekannt && dingBei(...welt(px, py + 30 * kam.z).map(Math.round));
   if (ziel?.art === "nest" && !ziel.leer) { const f = S.feinde.find(f => f.nest === ziel.x * 1000 + ziel.y); if (f) return schickeAngriff(f); }
   if (ziel?.art === "dorf") return melde(ziel.leer ? "Hier ist niemand mehr." : "Ein verlassenes Dorf. Schicke eine Wache hin.");
+  const wand = !gewaehlt && dingBei(Math.round(wx), Math.round(wy));
+  if (wand && MAUERLEBEN[wand.art]) { oeffneHaus(wand); return anzeige(); }
   if (!gewaehlt) {
     const [fx, fy] = schirm(MITTE, MITTE);
     if (Math.hypot(px - fx, py - fy + 24 * kam.z) < 46 * kam.z) oeffneHaus("feuer");
@@ -299,8 +316,8 @@ function tippe(px, py) {
   befiehl(x, y);
 }
 $("a-zu").onclick = () => waehle(null);
-$("a-frei").onclick = () => { for (const l of gewaehlte) { l.beruf = null; l.tun = null; l.traegt = false; l.pause = 0; l.ort = null; } melde("Wieder frei."); waehle(null); anzeige(); };
-const freie = () => S.leute.filter(l => !l.beruf && !istKind(l) && !(l.tun?.art === "bauen"));
+$("a-frei").onclick = () => { for (const l of gewaehlte) { l.stelle = null; l.beruf = null; l.tun = null; l.traegt = false; l.pause = 0; l.ort = null; } melde("Wieder frei."); waehle(null); anzeige(); };
+const freie = () => S.leute.filter(l => !l.beruf && !l.stelle && !istKind(l) && !(l.tun?.art === "bauen"));
 function waehleFreie() {
   brichAb(); schliesseBlaetter(); gewaehlte = freie(); mehrere = false; gewaehlt = gewaehlte[0] || null; $("auswahl").hidden = !gewaehlt;
   if (gewaehlt) { [kam.x, kam.y] = iso(gewaehlt.x, gewaehlt.y); klemme(); } else melde("Gerade ist niemand frei.");
@@ -316,7 +333,8 @@ const zoome = (f, px, py) => {
   kam.x += (px - W/2) * (1/kam.z - 1/z); kam.y += (py - H/2) * (1/kam.z - 1/z); kam.z = z;
 };
 const klemme = () => { const [x, y] = gitter(kam.x, kam.y).map(v => Math.min(N - 11, Math.max(10, v))); [kam.x, kam.y] = iso(x, y); };
-canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); if (!finger.size) { gezogen = 0; if (wahl && plan) { const [u, v] = planMitte(); zieht = Math.hypot(e.clientX - u, e.clientY - v + 30 * kam.z) < 90 * kam.z; } } finger.set(e.pointerId, {x:e.clientX, y:e.clientY}); if (finger.size > 1) gezogen = 99; };
+let zieheMauer = false;
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); if (!finger.size) { gezogen = 0; zieheMauer = !S.start && !!wahl && istMauer(wahl); if (zieheMauer) { const [x, y] = welt(e.clientX, e.clientY).map(Math.round); plan = plan?.fertig && Math.hypot(x - plan.x, y - plan.y) <= 1.5 ? {x:plan.x, y:plan.y, x2:x, y2:y} : {x, y, x2:x, y2:y}; } else if (wahl && plan) { const [u, v] = planMitte(); zieht = Math.hypot(e.clientX - u, e.clientY - v + 30 * kam.z) < 90 * kam.z; } } finger.set(e.pointerId, {x:e.clientX, y:e.clientY}); if (finger.size > 1) gezogen = 99; };
 canvas.onpointermove = e => {
   const p = finger.get(e.pointerId); if (!p) return;
   const anderer = [...finger.entries()].find(([id]) => id !== e.pointerId);
@@ -325,12 +343,13 @@ canvas.onpointermove = e => {
     if (vor > 0) zoome(nach / vor, (e.clientX + o.x) / 2, (e.clientY + o.y) / 2);
   }
   const teil = anderer ? 2 : 1;
+  if (zieheMauer && !anderer && plan) { const [x, y] = welt(e.clientX, e.clientY).map(Math.round); plan.x2 = x; plan.y2 = y; p.x = e.clientX; p.y = e.clientY; return; }
   if (zieht && !anderer && wahl) { gezogen += Math.hypot(e.clientX - p.x, e.clientY - p.y); const [u, v] = planMitte(); setzeAuf(u + e.clientX - p.x, v + e.clientY - p.y); if (planMitte().join() !== [u, v].join()) p.x = e.clientX, p.y = e.clientY; return; }
   kam.x -= (e.clientX - p.x) / kam.z / teil; kam.y -= (e.clientY - p.y) / kam.z / teil; klemme();
   gezogen += Math.hypot(e.clientX - p.x, e.clientY - p.y);
   finger.set(e.pointerId, {x:e.clientX, y:e.clientY});
 };
-canvas.onpointerup = e => { zieht = false; if (finger.delete(e.pointerId) && !finger.size && gezogen < 10) tippe(e.clientX, e.clientY); };
+canvas.onpointerup = e => { zieht = false; if (finger.delete(e.pointerId) && !finger.size) { if (zieheMauer) zieheMauer = false; else if (gezogen < 10) tippe(e.clientX, e.clientY); } };
 canvas.onpointercancel = e => { zieht = false; finger.delete(e.pointerId); };
 canvas.addEventListener("wheel", e => { e.preventDefault(); zoome(e.deltaY < 0 ? 1.1 : 1/1.1, e.clientX, e.clientY); klemme(); }, {passive:false});
 
@@ -360,7 +379,7 @@ function bild(ms) {
   if (!$("info").open && !S.start) { schritt(dt); seitSichern += dt; }
   if ((kartenUhr += dt) > .4) { kartenUhr = 0; maleKarte(); }
   if (seitSichern > 10) { seitSichern = 0; sichern(); }
-  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleZeiger(); } anzeige(); startText(); warneNacht(); zeichneInnen();
+  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleZeiger(); } anzeige(); startText(); warneNacht(); zeichneInnen();
   requestAnimationFrame(bild);
 }
 addEventListener("resize", groesse);
@@ -372,6 +391,8 @@ laufKnopf();
 LANDNAMEN.forEach((name, k) => $("startland").append(knopf(name, () => springeZu(k))));
 const bekannt = laden();
 ergaenze(); neueDaecher(); nachholen();
+// Ältere Spielstände: freie Leute gleich in die Arbeitsgebäude setzen.
+if (!S.stellen) { S.stellen = true; for (const d of S.dinge) if (PLATZ[d.art]) { const l = freie()[0]; if (l) stelleEin(l, d); } }
 groesse(); if (S.start) beginneStart(); else zumLager(); zeigeKarten(); anzeige(); startText();
 if (!bekannt) $("info").showModal();
 requestAnimationFrame(bild);

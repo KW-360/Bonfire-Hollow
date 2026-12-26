@@ -34,7 +34,7 @@ function weiterziehen() {
 }
 
 const WERKZEUG_VON = {baum:"aexte", reisig:"aexte", fels:"hacken", gold:"hacken", busch:"sensen", beet:"sensen", apfel:"sensen"};
-const sammelZeit = d => 4.2 * (d.art === "fischerhuette" ? 1.8 : 1) * (S.werkzeug || anzahl("werkbank") ? .85 : 1) / ((1 + .15 * stufeVon(WERKZEUG_VON[d.art])) * tempoFunken() * (1 + .1 * epoche())) * (d.art === "steinmine" || d.art === "goldmine" ? 1.5 : 1);
+const sammelZeit = d => 4.2 * (d.art === "fischerhuette" ? 1.8 : 1) * (besetzt("werkbank") ? .85 : 1) / ((1 + .15 * stufeVon(WERKZEUG_VON[d.art])) * tempoFunken() * (1 + .1 * epoche())) * (d.art === "steinmine" || d.art === "goldmine" ? 1.5 : 1);
 
 /* Neue Bewohner werden im Haus ausgebildet. */
 const AUSBILDZEIT = 25;
