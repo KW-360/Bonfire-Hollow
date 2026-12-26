@@ -368,7 +368,7 @@ function maleMensch(l, i, u, v) {
   } else if (!a && weg <= .05 && Math.hypot(l.x - MITTE, l.y - MITTE) < 2.2) { pose = "sitzen"; blick = iso(MITTE, MITTE)[0] > u ? 1 : -1; }
   if (schlaeft) pose = "liegen";
   if (a?.art === "nacht" && da && weg <= .05) { pose = nachtPose(a); blick = iso(MITTE, MITTE)[0] > u ? 1 : -1; }
-  if (a?.art === "wachen" && a.kampf) { pose = "bauen"; hieb = schwung(a.zeit); }
+  if (a?.art === "wachen" && a.kampf && da && weg <= .05) { pose = "bauen"; hieb = schwung(a.zeit); }
   if (l.angst > 0 && pose === "gehen") pose = "schreck";
   if (l.schreck > 0) pose = "schreck";
   if (l.spass?.liegt > 0) pose = "liegen";
@@ -451,7 +451,6 @@ function zeichne(jetzt) {
   const [fu, fv] = iso(MITTE, MITTE), R = radius() * Math.SQRT2;
   g.setLineDash([10, 12]); g.lineDashOffset = -t * 6; g.strokeStyle = `rgba(255,214,130,${.5 - .25 * nacht})`; g.lineWidth = 3;
   g.beginPath(); g.ellipse(fu, fv, R * HB, R * HH, 0, 0, 7); g.stroke(); g.setLineDash([]);
-  if (wahl) { const gr = BAUTEN[wahl].g, [mx, my] = welt(W / 2, H / 2).map(Math.round); for (let y = my - 20; y < my + 20; y++) for (let x = mx - 20; x < mx + 20; x++) if (frei(x, y, wahl)) { const [u, v] = iso(x, y); poly("#ffe29a55", [u, v - HH + 6], [u + HB - 12, v], [u, v + HH - 6], [u - HB + 12, v]); } }
 
   const liste = [];
   const im = (x, y) => Math.abs((x - y) * HB - kam.x) < W / 2 / kam.z + 130 && Math.abs((x + y) * HH - kam.y) < H / 2 / kam.z + 200;

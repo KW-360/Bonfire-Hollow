@@ -8,77 +8,131 @@ function melde(text) {
   clearTimeout(meldungWeg); meldungWeg = setTimeout(() => $("meldung").style.opacity = 0, 2800);
 }
 
-function teile(beruf, richtung) {
-  if (richtung > 0 && beruf === "wache" && S.leute.filter(l => l.beruf === "wache").length >= wachPlaetze()) return melde("Kein Platz: Baue noch ein Wachhaus.");
-  const passend = S.leute.filter(l => l.beruf === (richtung > 0 ? null : beruf));
-  const l = passend.find(l => !l.tun?.befehl) || passend[0];
-  if (l) l.ort = null;
-  if (!l) return melde(richtung > 0 ? "Niemand ist frei. Zieh zuerst jemanden woanders ab." : "Dort arbeitet niemand.");
-  l.beruf = richtung > 0 ? beruf : null;
-  if (l.tun && ["sammeln","jagen","bauen","gehen","werkeln","wachen","anzuenden","nacht","fackel"].includes(l.tun.art)) { l.tun = null; l.traegt = false; }
-  l.pause = 0;
+const setze$ = (id, html) => { const e = $(id); if (e.dataset.html !== html) { e.dataset.html = html; e.innerHTML = html; } };
+const knopf = (text, tun, klasse = "") => { const b = document.createElement("button"); b.innerHTML = text; b.className = klasse; b.onclick = tun; return b; };
+const preis = k => [k.holz && k.holz + " 🪵", k.stein && k.stein + " 🪨", k.gold && k.gold + " 🪙"].filter(Boolean).join(" · ");
+
+/* ---------- Baumenü und Platzieren ---------- */
+const GRUPPEN = {Wohnen:["huette","brunnen"], Nahrung:["beet","fischerhuette","jagdhuette","stall","muehle","baeckerei"], Rohstoffe:["lager"], Verteidigung:["wachhaus","leuchtfeuer"]};
+let reiter = "Wohnen", plan = null;
+for (const name of Object.keys(GRUPPEN)) $("reiter").append(knopf(name, () => { reiter = name; zeigeKarten(); }));
+function zeigeKarten() {
+  [...$("reiter").children].forEach(b => b.classList.toggle("an", b.textContent === reiter));
+  $("karten").replaceChildren(...GRUPPEN[reiter].map(k => {
+    const b = BAUTEN[k], e = knopf(`${b.bild} ${b.name}<small>${preis(b)}</small><small>${b.hilfe}</small>`, () => waehleBau(k));
+    e.id = "b-" + k; return e;
+  }));
+}
+function schliesseBlaetter() { $("baumenue").hidden = true; $("haus").hidden = true; hausDing = null; }
+$("bauknopf").onclick = () => {
+  const offenWar = !$("baumenue").hidden; brichAb(); schliesseBlaetter(); waehle(null);
+  if (!offenWar) { $("baumenue").hidden = false; zeigeKarten(); }
+  anzeige();
+};
+
+// Darf hier ein Stumpf oder Reisig weggeräumt werden?
+const raeumbar = d => !!d && (d.art === "stumpf" || d.art === "reisig");
+const nahWasser = (x, y) => S.dinge.some(d => d.art === "wasser" && Math.hypot(d.x - x, d.y - y) <= 3.6);
+// Passt das Gebäude mit seiner Grundfläche hierhin?
+const frei = (x, y, art) => felder(x, y, BAUTEN[art].g).every(([a, b]) => (art !== "fischerhuette" || nahWasser(x, y)) && a >= 0 && b >= 0 && a < N && b < N && (art === "leuchtfeuer" ? amRand(a, b) : imLicht(a, b)) && (!belegt(a, b) || raeumbar(dingBei(a, b))) && !gebauterWeg(a, b) && !(BAUTEN[art].g > 1 && Math.hypot(a - MITTE, b - MITTE) < 2.2));
+const kann = k => reicht(BAUTEN[k]);
+function warumNicht() {
+  const b = BAUTEN[wahl], {x, y} = plan;
+  if (!kann(wahl)) return "Dafür fehlt noch Material: " + preis(b);
+  if (felder(x, y, b.g).some(([a, c]) => !(wahl === "leuchtfeuer" ? amRand(a, c) : imLicht(a, c)))) return "Dort ist es zu dunkel.";
+  if (wahl === "fischerhuette" && !nahWasser(x, y)) return "Die Fischerhütte muss direkt ans Wasser.";
+  return frei(x, y, wahl) ? "" : "Da ist nicht genug Platz.";
+}
+function waehleBau(k) {
+  if (!reicht(BAUTEN[k])) return melde("Dafür fehlt noch Material: " + preis(BAUTEN[k]));
+  wahl = k; $("baumenue").hidden = true;
+  // Vorschlag: die freie Stelle, die der Bildmitte am nächsten liegt.
+  const [mx, my] = welt(W / 2, H / 2).map(Math.round);
+  plan = {x:mx, y:my};
+  suche: for (let r = 0; r < 12; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && frei(mx + dx, my + dy, k)) { plan = {x:mx + dx, y:my + dy}; break suche; }
+  melde("Schiebe das Gebäude an seinen Platz und tippe auf ✓.");
   anzeige();
 }
+function brichAb() { wahl = null; plan = null; }
+function setzeAuf(px, py) { const [wx, wy] = welt(px, py), o = (BAUTEN[wahl].g - 1) / 2; plan = {x:Math.round(wx - o), y:Math.round(wy - o)}; }
+const planMitte = () => { const o = (BAUTEN[wahl].g - 1) / 2; return schirm(plan.x + o, plan.y + o); };
 
-const knopf = (text, tun, klasse = "") => { const b = document.createElement("button"); b.innerHTML = text; b.className = klasse; b.onclick = tun; return b; };
-for (const [k, b] of Object.entries(BERUFE)) {
-  const box = document.createElement("div"); box.className = "beruf";
-  const zahl = document.createElement("b"); zahl.id = "n-" + k; zahl.title = b.name;
-  const weg = knopf("−", () => teile(k, -1)), zu = knopf("+", () => teile(k, 1));
-  weg.setAttribute("aria-label", b.name + ": einer weniger"); zu.setAttribute("aria-label", b.name + ": einer mehr");
-  box.id = "j-" + k; box.append(weg, zahl, zu); $("berufe").append(box);
+// Jemand soll sich um die neue Baustelle kümmern: am liebsten wer nichts zu tun hat.
+function holeBauer(x, y) {
+  const kandidaten = S.leute.filter(l => l.beruf !== "wache" && !(l.tun?.befehl && l.tun.art === "bauen"));
+  kandidaten.sort((a, b) => !!a.beruf - !!b.beruf || weit(a, x, y) - weit(b, x, y));
+  const l = kandidaten[0]; if (l) { l.tun = auftrag("bauen", x, y, true); l.pause = 0; l.traegt = false; }
 }
-const freiText = document.createElement("span"); freiText.id = "frei"; $("berufe").append(freiText);
-
-const preis = k => [k.holz && k.holz + "🪵", k.stein && k.stein + "🪨", k.gold && k.gold + "🪙"].filter(Boolean).join(" ");
-for (const [k, b] of Object.entries(BAUTEN)) {
-  const kn = knopf(`${b.bild} ${b.name}<small>${preis(b)} · ${b.hilfe}</small>`, () => {
-    wahl = wahl === k ? null : k;
-    if (wahl) { waehle(null); melde("Tippe auf ein markiertes Feld im Licht."); }
-    anzeige();
-  }, "bau");
-  kn.id = "b-" + k; $("bauten").append(kn);
-}
-const feuerKnopf = knopf("", () => {
-  const n = FEUER[S.stufe + 1];
-  if (!n || S.ausbau || !reicht(n)) return;
-  zahle(n); S.ausbau = {fort:0, material:false};
-  melde("Freie Bewohner bauen jetzt das Feuer aus."); anzeige(); sichern();
-}, "bau");
-feuerKnopf.id = "b-feuer"; $("bauten").append(feuerKnopf);
-
-// Passt das Gebäude mit seiner Grundfläche hierhin?
-const frei = (x, y, art) => felder(x, y, BAUTEN[art].g).every(([a, b]) => (art !== "fischerhuette" || S.dinge.some(d => d.art === "wasser" && Math.hypot(d.x - x, d.y - y) <= 3.6)) && a >= 0 && b >= 0 && a < N && b < N && (art === "leuchtfeuer" ? amRand(a, b) : imLicht(a, b)) && !belegt(a, b) && !gebauterWeg(a, b) && !(BAUTEN[art].g > 1 && Math.hypot(a - MITTE, b - MITTE) < 2.2));
-const kann = k => reicht(BAUTEN[k]);
-
-function baue(x, y) {
-  const b = BAUTEN[wahl], stellen = felder(x, y, b.g);
-  if (stellen.some(([a, c]) => !(wahl === "leuchtfeuer" ? amRand(a, c) : imLicht(a, c)))) return melde("Dort ist es zu dunkel.");
-  if (wahl === "fischerhuette" && !S.dinge.some(d => d.art === "wasser" && Math.hypot(d.x - x, d.y - y) <= 3.6)) return melde("Die Fischerhütte muss direkt ans Wasser.");
-  if (!frei(x, y, wahl)) return melde(b.g > 1 ? `Dafür ist dort nicht genug Platz (${b.g}×${b.g} Felder).` : "Da ist schon etwas.");
-  if (!kann(wahl)) return melde("Dafür fehlt noch Material.");
+function baue() {
+  const grund = warumNicht();
+  if (grund) return melde(grund);
+  const b = BAUTEN[wahl], {x, y} = plan, stellen = felder(x, y, b.g);
+  for (const [a, c] of stellen) { const d = dingBei(a, c); if (raeumbar(d)) { if (d.art === "reisig") S.holz += d.menge; nimm(d); } }
   const neu = {art:"bau", was:wahl, x, y, ruhe:0, fort:0, material:false};
-  if (wahl !== "weg" && wahl !== "beet" && sperrtEin(neu)) return melde("Dort würdest du jemandem den Weg versperren.");
+  if (wahl !== "beet" && sperrtEin(neu)) return melde("Dort würdest du jemandem den Weg versperren.");
   zahle(b); lege(neu);
   for (const [a, c] of stellen) delete S.pfad[nr(a, c)];
-  if (!S.leute.some(l => !l.beruf)) melde("Baustelle steht. Mach jemanden frei oder schick jemanden hin.");
-  if (wahl !== "weg" || !kann(wahl)) wahl = null;       // Wege kann man gleich weiterlegen
-  anzeige(); sichern();
+  holeBauer(x, y);
+  brichAb(); anzeige(); sichern();
+}
+$("s-ja").onclick = baue;
+$("s-nein").onclick = () => { brichAb(); anzeige(); };
+
+// Vorschau des Gebäudes auf dem Feld
+function maleVorschau() {
+  if (!wahl || !plan) { $("setzen").hidden = true; return; }
+  const b = BAUTEN[wahl], gut = !warumNicht(), z = kam.z;
+  g.save(); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const [a, c] of felder(plan.x, plan.y, b.g)) { const [u, v] = schirm(a, c); poly(gut ? "#8cff7a70" : "#ff5a4a80", [u, v - HH * z], [u + HB * z, v], [u, v + HH * z], [u - HB * z, v]); linie("#ffffffaa", 1.5, [u, v - HH * z], [u + HB * z, v], [u, v + HH * z], [u - HB * z, v], [u, v - HH * z]); }
+  const [u, v] = planMitte();
+  g.globalAlpha = .75; g.translate(u, v); g.scale(z, z); setze(wahl === "huette" ? HAUS[1].bild : wahl, 0, 0);
+  g.restore();
+  $("setzen").hidden = false;
+  $("setzen").style.left = Math.max(80, Math.min(W - 80, u)) + "px"; $("setzen").style.top = Math.max(120, Math.min(H - 90, v + (b.g * HH + 14) * z)) + "px";
+  $("s-ja").disabled = !gut;
 }
 
-function ziel() {
-  if (S.glut < 30 && S.holz < 1) return "⚠️ Das Feuer erlischt! Schick jemanden Holz holen.";
-  if (S.essen < 3) return "⚠️ Das Essen ist aus. Schick jemanden sammeln.";
-  if (S.dinge.some(d => d.art === "bau") && !S.leute.some(l => !l.beruf || l.tun?.art === "bauen")) return "⚠️ Die Baustelle wartet: Mach jemanden frei.";
-  if (MONSTER.length) return "👁️ Etwas schleicht im Dunkeln. Deine Wachen beschützen euch.";
-  if (!S.dinge.some(d => d.art === "huette")) return "Ziel: Baue ein Haus.";
-  if (!S.dinge.some(d => d.art === "brunnen")) return "Ziel: Baue einen Brunnen.";
-  if (S.leute.length < 6) return "Ziel: 6 Bewohner – halte Essen im Lager.";
-  if (S.stufe < 2) return "Ziel: Baue das Feuer aus.";
-  if (!LEUCHTEN.length) return "Ziel: Baue ein Leuchtfeuer am Rand und breite dich aus.";
-  if (S.leute.length < 12) return "Ziel: 12 Bewohner.";
-  if (S.stufe < 4) return "Ziel: Entfache das große Freudenfeuer (Stufe 4).";
-  return "🔥 Die Senke leuchtet. Du hast die erste Stufe geschafft!";
+/* ---------- Gebäude und Feuer antippen ---------- */
+let hausDing = null;
+const TEXTE = {huette:"Hier schlafen deine Leute.", lager:"Abgabestelle: Wer in der Nähe arbeitet, hat kurze Wege.", wachhaus:"Wachen beschützen euch nachts.", muehle:"Mahlt Weizen. Mit einer Bäckerei wird Brot daraus.", baeckerei:"Backt Brot. Braucht dazu die Mühle.", fischerhuette:"Nahrungssammler angeln hier.", jagdhuette:"Nahrungssammler gehen von selbst auf die Jagd.", brunnen:"Frisches Wasser."};
+const WERKZEUG = {holz:30, stein:15, gold:10};
+function oeffneHaus(d) { schliesseBlaetter(); hausDing = d; $("haus").hidden = false; zeigeHaus(); }
+$("h-zu").onclick = () => { schliesseBlaetter(); };
+function wacheEinteilen(richtung) {
+  if (richtung > 0 && S.leute.filter(l => l.beruf === "wache").length >= wachPlaetze()) return melde("Alle Wachplätze sind besetzt. Baue noch ein Wachhaus.");
+  const passend = S.leute.filter(l => richtung > 0 ? l.beruf !== "wache" : l.beruf === "wache");
+  passend.sort((a, b) => !!a.beruf - !!b.beruf);
+  const l = passend[0]; if (!l) return melde("Niemand da.");
+  l.beruf = richtung > 0 ? "wache" : null; l.tun = null; l.pause = 0; l.traegt = false; l.ort = null;
+  melde(richtung > 0 ? l.name + " hält jetzt Wache." : l.name + " ist wieder frei.");
+}
+function hausKnoepfe(d) {
+  const liste = [];
+  if (d === "feuer") {
+    const n = FEUER[S.stufe + 1];
+    if (S.ausbau) liste.push({text:`🔥 Wird ausgebaut<small>${Math.floor(100 * S.ausbau.fort / dauer(S.ausbau))} %</small>`, aus:true});
+    else if (n) liste.push({id:"h-feuer", text:`🔥 Feuer vergrößern<small>${preis(n)} · mehr Licht</small>`, aus:!reicht(n), tun:() => { zahle(n); S.ausbau = {fort:0, material:false}; holeBauer(MITTE, MITTE); sichern(); }});
+    return liste;
+  }
+  if (d.art === "huette" && HAUS[d.stufe + 1]) { const n = HAUS[d.stufe + 1]; liste.push({text:`⬆️ Ausbauen: ${n.name}<small>${preis(n)} · ${n.betten} Betten</small>`, aus:!reicht(n), tun:() => { if (hausAusbauen(d)) { holeBauer(d.x, d.y); schliesseBlaetter(); sichern(); } }}); }
+  if (d.art === "lager") liste.push(S.werkzeug || anzahl("werkbank") ? {text:"🔨 Gute Werkzeuge<small>schon gekauft</small>", aus:true}
+    : {text:`🔨 Bessere Werkzeuge<small>${preis(WERKZEUG)} · schneller sammeln</small>`, aus:!reicht(WERKZEUG), tun:() => { zahle(WERKZEUG); S.werkzeug = true; melde("Alle sammeln jetzt schneller."); sichern(); }});
+  if (d.art === "wachhaus") {
+    const n = S.leute.filter(l => l.beruf === "wache").length;
+    liste.push({id:"h-wache", text:`🛡️ Wache einteilen<small>${n} von ${wachPlaetze()} · ⭐ ${S.xp}</small>`, aus:n >= wachPlaetze(), tun:() => wacheEinteilen(1)});
+    if (n) liste.push({text:"Wache entlassen<small>wird wieder frei</small>", tun:() => wacheEinteilen(-1)});
+  }
+  if (d.art !== "brunnen" && d.art !== "leuchtfeuer") liste.push({text:"👀 Hineinschauen<small>wer ist drin?</small>", tun:() => { schliesseBlaetter(); oeffne(d); }});
+  return liste;
+}
+function zeigeHaus() {
+  const d = hausDing; if (!d) return;
+  $("h-name").textContent = d === "feuer" ? `🔥 Lagerfeuer · Stufe ${S.stufe}` : d.art === "huette" ? `🏠 ${HAUS[d.stufe].name}` : `${BAUTEN[d.art].bild} ${BAUTEN[d.art].name}`;
+  $("h-text").textContent = d === "feuer" ? "Das Herz der Siedlung. Je größer, desto mehr Land liegt im Licht." : d.art === "stall" ? stallText(d) : TEXTE[d.art] || "";
+  const liste = hausKnoepfe(d), schluessel = JSON.stringify(liste.map(k => [k.text, !!k.aus]));
+  if ($("h-knoepfe").dataset.stand === schluessel) return;
+  $("h-knoepfe").dataset.stand = schluessel;
+  $("h-knoepfe").replaceChildren(...liste.map(k => { const e = knopf(k.text, () => { k.tun?.(); anzeige(); }); e.disabled = !!k.aus; if (k.id) e.id = k.id; return e; }));
 }
 
 const TUN = {trinken:"trinkt", essen:"isst", schlafen:"schläft", bauen:"baut", bringen:"bringt Vorräte zum Feuer", gehen:"wartet auf deinem Posten", sammeln:"sammelt", klo:"muss mal", werkeln:"werkelt", wachen:"hält Wache", anzuenden:"trägt die Flamme", fackel:"holt eine neue Fackel", nacht:"genießt den Abend", jagen:"jagt"};
@@ -86,7 +140,8 @@ const TUN = {trinken:"trinkt", essen:"isst", schlafen:"schläft", bauen:"baut", 
 function waehle(l) {
   if (!l) gewaehlte = [];
   else gewaehlte = gewaehlte.includes(l) ? gewaehlte.filter(o => o !== l) : [...gewaehlte, l];
-  gewaehlt = gewaehlte[0] || null; $("auswahl").hidden = !gewaehlt; if (gewaehlt) zeigeAuswahl();
+  gewaehlt = gewaehlte[0] || null; $("auswahl").hidden = !gewaehlt;
+  if (gewaehlt) { schliesseBlaetter(); brichAb(); zeigeAuswahl(); }
 }
 function zeigeAuswahl() {
   const l = gewaehlt; if (!l) return;
@@ -94,26 +149,21 @@ function zeigeAuswahl() {
   let was = l.tun ? TUN[l.tun.art] : l.beruf ? "sucht Arbeit" : "wärmt sich am Feuer";
   if (l.tun && !l.tun.da && !["bringen","gehen","nacht"].includes(l.tun.art)) was = "ist unterwegs: " + was;
   $("a-name").textContent = viele ? gewaehlte.length + " Bewohner" : `${l.name} · ${l.typ}`;
-  $("a-tun").textContent = viele ? gewaehlte.map(o => o.name).join(", ") : was + (l.tun?.befehl ? " (dein Befehl)" : "");
-  $("a-beruf").textContent = viele ? "" : "Arbeit: " + (l.beruf ? BERUFE[l.beruf].name : "frei (baut mit)");
-  for (const k of ["hunger","durst","wach","blase"]) { const w = l[k] ?? 100, b = $("a-" + k); b.parentElement.parentElement.hidden = viele; b.style.width = w + "%"; b.style.background = w < 30 ? "#e0553d" : "#8fc25a"; }
+  $("a-tun").textContent = (viele ? gewaehlte.map(o => o.name).join(", ") : was) + " · Tippe auf ein Ziel.";
+  $("a-balken").hidden = viele; $("a-balken").style.display = viele ? "none" : "";
+  for (const k of ["hunger","durst","wach"]) { const w = l[k] ?? 100, b = $("a-" + k); b.style.width = w + "%"; b.style.background = w < 30 ? "#e0553d" : "#8fc25a"; }
 }
 
 function anzeige() {
-  for (const k of ["holz","essen","stein","gold","xp"]) $(k).textContent = Math.floor(S[k]);
-  $("j-wache").hidden = !wachPlaetze();
+  for (const k of ["holz","essen","stein","gold"]) $(k).textContent = Math.floor(S[k]);
   $("leute").textContent = `${S.leute.length}/${betten()}`; $("glut").textContent = Math.round(Math.min(100, S.glut)) + " %";
-  for (const [k, b] of Object.entries(BERUFE)) $("n-" + k).textContent = `${b.bild} ${S.leute.filter(l => l.beruf === k).length}`;
-  $("frei").textContent = `frei: ${S.leute.filter(l => !l.beruf).length}`;
-  for (const k in BAUTEN) { $("b-" + k).classList.toggle("an", wahl === k); $("b-" + k).style.opacity = kann(k) ? 1 : .5; }
-  const n = FEUER[S.stufe + 1];
-  const html = S.ausbau ? `🔥 Feuer wird ausgebaut<small>${Math.floor(100 * S.ausbau.fort / dauer(S.ausbau))} %</small>`
-    : n ? `🔥 Feuer ausbauen<small>${preis(n)} · mehr Licht</small>` : "🔥 Freudenfeuer<small>größte Stufe</small>";
-  if (feuerKnopf.dataset.html !== html) { feuerKnopf.dataset.html = html; feuerKnopf.innerHTML = html; }
-  feuerKnopf.disabled = !n || !!S.ausbau || !reicht(n);
-  $("ziel").textContent = ziel();
-  $("tageszeit").textContent = nacht > .5 ? "🌙" : "☀️";
-  zeigeAuswahl();
+  const ohne = S.leute.filter(l => !l.beruf && !(l.tun?.art === "bauen")).length;
+  setze$("frei", `💤<small>${ohne} frei</small>`); $("frei").hidden = !ohne;
+  $("bauknopf").classList.toggle("an", !$("baumenue").hidden);
+  const z = (S.zeit || 0) % 290, rest = Math.max(0, Math.ceil(150 - z)), tag = Math.floor((S.zeit || 0) / 290) + 1;
+  setze$("uhr", nacht > .5 ? "🌙 Nacht" : `☀️ Tag ${tag} <small>${rest ? "Nacht in " + Math.floor(rest / 60) + ":" + String(rest % 60).padStart(2, "0") : "es dämmert"}</small>`);
+  if (!$("baumenue").hidden) for (const k of GRUPPEN[reiter]) $("b-" + k).style.opacity = kann(k) ? 1 : .5;
+  zeigeAuswahl(); zeigeHaus(); zeigeAufgabe();
 }
 
 // Befehl an alle Gewählten: je nachdem, worauf getippt wird.
@@ -152,29 +202,40 @@ const anPunkt = (px, py) => S.leute.find(l => {
 });
 function tippe(px, py) {
   const [wx, wy] = welt(px, py);
-  if (wahl) { const o = (BAUTEN[wahl].g - 1) / 2; return baue(Math.round(wx - o), Math.round(wy - o)); }
+  if (wahl) { setzeAuf(px, py); return anzeige(); }
   const l = anPunkt(px, py);
   if (l) { waehle(l); return anzeige(); }
   const tier = tierBei(px, py);
   if (tier) return schickeJagen(tier);
-  if (!gewaehlt) { const d = gebaeudeBei(px, py); if (d) oeffne(d); return; }
+  if (!gewaehlt) {
+    const [fx, fy] = schirm(MITTE, MITTE), d = gebaeudeBei(px, py);
+    if (Math.hypot(px - fx, py - fy + 24 * kam.z) < 46 * kam.z) oeffneHaus("feuer");
+    else if (d) oeffneHaus(d); else schliesseBlaetter();
+    return anzeige();
+  }
   // Bäume und Häuser ragen nach oben: notfalls auch die Kachel darunter prüfen.
   let x = Math.round(wx), y = Math.round(wy);
   if (!dingBei(x, y)) { const [ux, uy] = welt(px, py + 44 * kam.z).map(Math.round); const u = dingBei(ux, uy); if (u && ["baum","bau","gold","apfel",...GEBAEUDE].includes(u.art)) { x = ux; y = uy; } }
   befiehl(x, y);
 }
 $("a-zu").onclick = () => waehle(null);
-$("a-frei").onclick = () => { for (const l of gewaehlte) { l.tun = null; l.traegt = false; l.pause = 0; l.ort = null; } if (gewaehlt) melde("Es geht selbstständig weiter."); anzeige(); };
-$("a-alle").onclick = () => { gewaehlte = S.leute.filter(l => !l.beruf); gewaehlt = gewaehlte[0] || null; if (!gewaehlt) melde("Gerade ist niemand frei."); $("auswahl").hidden = !gewaehlt; anzeige(); };
+$("a-frei").onclick = () => { for (const l of gewaehlte) { l.beruf = null; l.tun = null; l.traegt = false; l.pause = 0; l.ort = null; } melde("Wieder frei."); waehle(null); anzeige(); };
+const freie = () => S.leute.filter(l => !l.beruf && !(l.tun?.art === "bauen"));
+function waehleFreie() {
+  brichAb(); schliesseBlaetter(); gewaehlte = freie(); gewaehlt = gewaehlte[0] || null; $("auswahl").hidden = !gewaehlt;
+  if (gewaehlt) { [kam.x, kam.y] = iso(gewaehlt.x, gewaehlt.y); klemme(); } else melde("Gerade ist niemand frei.");
+  anzeige();
+}
+$("a-alle").onclick = $("frei").onclick = waehleFreie;
 
 const finger = new Map();
-let gezogen = 0;
+let gezogen = 0, zieht = false;
 const zoome = (f, px, py) => {
   const z = Math.min(2, Math.max(.4, kam.z * f));
   kam.x += (px - W/2) * (1/kam.z - 1/z); kam.y += (py - H/2) * (1/kam.z - 1/z); kam.z = z;
 };
 const klemme = () => { const [x, y] = gitter(kam.x, kam.y).map(v => Math.min(N - 11, Math.max(10, v))); [kam.x, kam.y] = iso(x, y); };
-canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); if (!finger.size) gezogen = 0; finger.set(e.pointerId, {x:e.clientX, y:e.clientY}); if (finger.size > 1) gezogen = 99; };
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); if (!finger.size) { gezogen = 0; if (wahl && plan) { const [u, v] = planMitte(); zieht = Math.hypot(e.clientX - u, e.clientY - v + 30 * kam.z) < 90 * kam.z; } } finger.set(e.pointerId, {x:e.clientX, y:e.clientY}); if (finger.size > 1) gezogen = 99; };
 canvas.onpointermove = e => {
   const p = finger.get(e.pointerId); if (!p) return;
   const anderer = [...finger.entries()].find(([id]) => id !== e.pointerId);
@@ -183,29 +244,30 @@ canvas.onpointermove = e => {
     if (vor > 0) zoome(nach / vor, (e.clientX + o.x) / 2, (e.clientY + o.y) / 2);
   }
   const teil = anderer ? 2 : 1;
+  if (zieht && !anderer && wahl) { gezogen += Math.hypot(e.clientX - p.x, e.clientY - p.y); const [u, v] = planMitte(); setzeAuf(u + e.clientX - p.x, v + e.clientY - p.y); if (planMitte().join() !== [u, v].join()) p.x = e.clientX, p.y = e.clientY; return; }
   kam.x -= (e.clientX - p.x) / kam.z / teil; kam.y -= (e.clientY - p.y) / kam.z / teil; klemme();
   gezogen += Math.hypot(e.clientX - p.x, e.clientY - p.y);
   finger.set(e.pointerId, {x:e.clientX, y:e.clientY});
 };
-canvas.onpointerup = e => { if (finger.delete(e.pointerId) && !finger.size && gezogen < 10) tippe(e.clientX, e.clientY); };
-canvas.onpointercancel = e => finger.delete(e.pointerId);
+canvas.onpointerup = e => { zieht = false; if (finger.delete(e.pointerId) && !finger.size && gezogen < 10) tippe(e.clientX, e.clientY); };
+canvas.onpointercancel = e => { zieht = false; finger.delete(e.pointerId); };
 canvas.addEventListener("wheel", e => { e.preventDefault(); zoome(e.deltaY < 0 ? 1.1 : 1/1.1, e.clientX, e.clientY); klemme(); }, {passive:false});
 
 // Welches Haus liegt unter dem Finger? Dächer ragen weit nach oben.
 function gebaeudeBei(px, py) {
   for (const hoch of [0, 30, 60]) {
     const d = dingBei(...welt(px, py + hoch * kam.z).map(Math.round));
-    if (d && d.art !== "brunnen" && d.art !== "leuchtfeuer" && GEBAEUDE.includes(d.art)) return d;
+    if (d && d.art !== "leuchtfeuer" && GEBAEUDE.includes(d.art)) return d;
   }
   return null;
 }
 $("menue").onclick = () => $("info").showModal();
-$("essen").parentElement.onclick = () => melde(essenText());
+$("essen-knopf").onclick = () => melde(essenText());
 $("weiter").onclick = () => $("info").close();
 $("nacht").onclick = () => { S.zeit = Math.floor((S.zeit || 0) / 290) * 290 + 165; MONSTER.length = 0; spawnUhr = 6; $("info").close(); melde("Es wird Nacht …"); };
 $("neu").onclick = () => {
   if (!confirm("Wirklich neu beginnen? Dein Spielstand wird gelöscht.")) return;
-  neuesSpiel(); wahl = null; waehle(null); sichern(); anzeige(); $("info").close();
+  neuesSpiel(); brichAb(); schliesseBlaetter(); waehle(null); sichern(); anzeige(); $("info").close();
 };
 
 /* ---------- Ablauf ---------- */
@@ -213,7 +275,7 @@ function bild(ms) {
   const dt = Math.min(.1, (ms - alt) / 1000 || 0); alt = ms; uhr = ms / 1000;
   if (!$("info").open) { schritt(dt); seitSichern += dt; }
   if (seitSichern > 10) { seitSichern = 0; sichern(); }
-  zeichne(ms / 1000); anzeige(); zeichneInnen();
+  zeichne(ms / 1000); maleVorschau(); maleZeiger(); anzeige(); warneNacht(); zeichneInnen();
   requestAnimationFrame(bild);
 }
 addEventListener("resize", groesse);

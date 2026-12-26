@@ -69,7 +69,7 @@ function neuesSpiel() {
   herde("hirsch", 8, 4, 40, 74); herde("schwein", 6, 3, 40, 74); herde("kuh", 4, 3, 40, 70); herde("schaf", 4, 4, 38, 70);
   for (let k = 0; k < 7; k++) { const p = ort(25, 72, 9); if (p) gruppe("wasser", p[0], p[1], 9, 2.2); }
   gruppe("baum", MITTE, MITTE, 25, 34); gruppe("baum", MITTE, MITTE, 220, 78); gruppe("reisig", MITTE, MITTE, 4, 5.5);
-  for (let i = 0; i < 3; i++) neuerBewohner(MITTE + (i - 1), MITTE + 1.3, ["holz","essen",null][i]);
+  for (let i = 0; i < 3; i++) neuerBewohner(MITTE + (i - 1), MITTE + 1.3, null);
 }
 
 const TYPEN = ["mutig","ängstlich","Spaßvogel","Schlafmütze"];
@@ -193,12 +193,6 @@ const trinkbar = d => (d.art === "wasser" || d.art === "brunnen") && imLicht(d.x
 function plane(l) {
   if (l.last) return auftrag("bringen", MITTE, MITTE);
   const nachts = nachtWert() > .5, wache = l.beruf === "wache";
-  if (l.blase < 25) {
-    const a = naechstes(l, d => d.art === "latrine" && !andereBei(l, "klo", d.x, d.y), "klo");
-    if (a) return a;
-    const w = Math.random() * 6.283;                     // sonst ab ins Gebüsch
-    return auftrag("klo", Math.round(MITTE + Math.cos(w) * 4), Math.round(MITTE + Math.sin(w) * 4));
-  }
   if (l.durst < 30) { const a = naechstes(l, trinkbar, "trinken"); if (a) return a; }
   if (l.hunger < 30 && S.essen >= 3) return auftrag("essen", MITTE, MITTE);
   const bettFrei = d => (d.art === "huette" || wache && d.art === "wachhaus") && andereBei(l, "schlafen", d.x, d.y) < (d.art === "huette" ? HAUS[d.stufe].betten : 2);
@@ -216,6 +210,8 @@ function plane(l) {
     return null;
   }
   if (nachts) return nachtTreiben(l);
+  const darfBauen = !l.beruf || S.leute.every(o => o.beruf);
+  if (l.beruf && darfBauen) { const eilt = naechstes(l, d => d.art === "bau" && !andereBei(l, "bauen", d.x, d.y), "bauen"); if (eilt) return eilt; }
   const kalt = !l.beruf && naechstes(l, d => d.art === "leuchtfeuer" && !d.an && !andereBei(l, "anzuenden", d.x, d.y), "anzuenden");
   if (kalt) return kalt;
   if (l.beruf) return sammelZiel(l);
@@ -291,7 +287,7 @@ function lebe(l, i, dt) {
   l.durst = Math.max(0, l.durst - k * dt / 2.0);
   if (!schlaeft) l.wach = Math.max(0, l.wach - dt / 3.6);
   l.pause = Math.max(0, l.pause - dt);
-  l.blase = Math.max(0, (l.blase ?? 60 + i * 13 % 40) - k * dt / 3.2);
+  l.blase = 100;                                   // Toilette läuft nebenbei
 
   const t0 = l.tun;
   if (l.schreck > 0) { l.schreck -= dt; return; }          // vor Schreck erstarrt
@@ -353,7 +349,7 @@ function lebe(l, i, dt) {
     if (d.art === "reisig") { l.last = "holz"; l.menge = d.menge; nimm(d); return weg(); }
     const vorher = Math.floor(a.zeit / .8); a.zeit += eile;
     if (Math.floor(a.zeit / .8) > vorher) { d.stoss = uhr; effekt({art:"splitter", x:a.x, y:a.y, was:d.art}); }
-    if (a.zeit >= (anzahl("werkbank") ? 2.3 : 3.2) * (d.art === "fischerhuette" ? 1.8 : 1)) {
+    if (a.zeit >= (anzahl("werkbank") || S.werkzeug ? 2.3 : 3.2) * (d.art === "fischerhuette" ? 1.8 : 1)) {
       l.sorte = {busch:"Beeren", beet:"Weizen", apfel:"Äpfel", fischerhuette:"Fisch"}[d.art];
       l.last = ART_VON[d.art]; l.menge = Math.min(TRAGEN[l.last], d.menge); d.menge -= l.menge;
       if (d.menge <= 0) {

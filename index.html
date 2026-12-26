@@ -12,29 +12,46 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#1d2e18;color:#f6ead6;font:16px/1.35 -apple-system,system-ui,sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-.tafel{position:fixed;background:#1b1512e6;border:1px solid #6b4a2b;border-radius:14px;box-shadow:0 4px 18px #0008}
-button{font:inherit;color:inherit;background:#3a2a1f;border:1px solid #7a5533;border-radius:10px;min-height:44px;min-width:44px;padding:6px 12px;cursor:pointer;touch-action:manipulation}
+.tafel{position:fixed;background:#1f1813f0;border:1.5px solid #c9a15a;border-radius:14px;box-shadow:0 6px 18px #0006}
+.tafel[hidden]{display:none}
+button{font:inherit;color:inherit;background:#4a382a;border:1.5px solid #c9a15a;border-radius:10px;min-height:44px;min-width:44px;padding:6px 12px;cursor:pointer;touch-action:manipulation}
 button:active:not(:disabled){transform:scale(.96)}
-button:disabled{opacity:.4}
-button.an{background:#a4521c;border-color:#ffb25c}
-#oben{top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:clamp(8px,2vw,18px);padding:10px clamp(8px,2vw,18px);white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
-#ziel{top:calc(max(10px,env(safe-area-inset-top)) + 56px);left:50%;transform:translateX(-50%);padding:6px 14px;font-size:14px;text-align:center;width:max-content;max-width:92vw}
-#unten{left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;padding:10px 12px;width:max-content;max-width:96vw}
-.gruppe{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
-#bauten{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;max-width:calc(96vw - 26px);-webkit-overflow-scrolling:touch}
-#bauten button{flex:none;white-space:nowrap}
-.beruf{display:flex;align-items:center;gap:6px}
-.beruf b{min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
-.bau small{display:block;font-size:12px;opacity:.8}
-#meldung{left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 100px);transform:translateX(-50%);padding:8px 16px;width:max-content;max-width:92vw;text-align:center;pointer-events:none;transition:opacity .4s;opacity:0}
-#berufe{column-gap:28px}
-#auswahl{left:10px;top:max(64px,calc(env(safe-area-inset-top) + 54px));width:230px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
-#auswahl[hidden]{display:none}
-.kopf{display:flex;justify-content:space-between;align-items:center;font-size:1.1rem}
+button:disabled{opacity:.45}
+button.an{background:#c9a15a;color:#1f1813}
+button.gut{background:#4f6b32}
+button.weg{background:#8a3426}
+button small{display:block;font-size:12.5px;opacity:.75;font-weight:500}
+.leiste{top:max(10px,env(safe-area-inset-top));display:flex;gap:clamp(8px,1.8vw,20px);padding:9px clamp(9px,1.6vw,18px);white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;align-items:center}
+#rohstoffe{left:max(10px,env(safe-area-inset-left))}
+#volk{right:max(10px,env(safe-area-inset-right))}
+#volk button{min-height:28px;min-width:36px;padding:0 8px}
+#uhr{left:50%;transform:translateX(-50%)}
+#uhr small{opacity:.65;font-weight:500}
+#aufgabe{left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:min(260px,62vw);padding:11px 14px}
+#aufgabe b{display:block}
+#aufgabe .fortschritt{height:6px;background:#0007;border-radius:4px;margin-top:8px}
+#aufgabe .fortschritt i{display:block;height:100%;background:#8fc25a;border-radius:4px}
+#warnung{color:#ffb25c;margin-top:8px;font-size:13.5px}
+#warnung:empty{display:none}
+#meldung{left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);padding:8px 16px;width:max-content;max-width:min(440px,92vw);text-align:center;pointer-events:none;transition:opacity .4s;opacity:0;z-index:3}
+.rund{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;font-size:28px;line-height:1.1;padding:0;box-shadow:0 6px 18px #0006}
+.rund small{font-size:11px;font-weight:700;opacity:1}
+#frei{left:14px;background:#1f1813f0}
+#bauknopf{right:14px;background:#b9492f}
+.blatt{left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(660px,calc(100vw - 200px));min-width:min(340px,96vw);padding:12px 14px;max-height:45vh;overflow:auto}
+.reihe{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.reihe button{flex:1 1 130px}
+#reiter button{flex:1 1 90px}
+.kopf{display:flex;justify-content:space-between;align-items:center;font-size:1.1rem;gap:10px}
 .klein{font-size:13px;opacity:.75}
-.balken{display:flex;gap:8px;align-items:center}
+.balken{display:flex;gap:8px;align-items:center;flex:1}
 .balken span{flex:1;height:9px;background:#0008;border-radius:5px;overflow:hidden}
 .balken i{display:block;height:100%}
+#setzen{position:fixed;display:flex;gap:10px;padding:8px;transform:translateX(-50%);z-index:2}
+#setzen[hidden]{display:none}
+#setzen button{width:62px;font-size:22px}
+.zeig{animation:zeig 1s ease-in-out infinite}
+@keyframes zeig{50%{box-shadow:0 0 0 7px #ffe27acc}}
 dialog{background:#1b1512;color:inherit;border:1px solid #a4521c;border-radius:16px;padding:20px;max-width:min(440px,92vw)}
 dialog::backdrop{background:#000a}
 dialog h1{margin:0 0 8px;font-size:1.6rem;color:#ffb25c}
@@ -46,33 +63,37 @@ dialog .gruppe{margin-top:16px}
 </head>
 <body>
 <canvas id="feld" aria-label="Spielfeld"></canvas>
-<div id="oben" class="tafel">
+<div id="rohstoffe" class="tafel leiste">
   <span title="Holz">🪵 <span id="holz"></span></span>
-  <span title="Essen">🍓 <span id="essen"></span></span>
+  <span title="Essen" id="essen-knopf">🍞 <span id="essen"></span></span>
   <span title="Stein">🪨 <span id="stein"></span></span>
   <span title="Gold">🪙 <span id="gold"></span></span>
-  <span title="Erfahrung der Wachen">⭐ <span id="xp"></span></span>
+</div>
+<div id="uhr" class="tafel leiste"></div>
+<div id="volk" class="tafel leiste">
   <span title="Bewohner und Schlafplätze">🧑 <span id="leute"></span></span>
   <span title="Glut des Feuers">🔥 <span id="glut"></span></span>
-  <span id="tageszeit"></span>
+  <button id="menue" aria-label="Menü">☰</button>
 </div>
-<div id="ziel" class="tafel"></div>
+<div id="aufgabe" class="tafel"><div class="klein" id="auf-nr"></div><b id="auf-titel"></b><div class="klein" id="auf-hilfe"></div><div class="fortschritt"><i id="auf-balken"></i></div><div id="warnung"></div></div>
 <div id="meldung" class="tafel" role="status"></div>
-<div id="unten" class="tafel">
-  <div class="gruppe" id="berufe"></div>
-  <div class="gruppe" id="bauten"><button id="menue" aria-label="Menü" style="order:9">☰</button></div>
+<button id="frei" class="rund"></button>
+<button id="bauknopf" class="rund">🔨<small>BAUEN</small></button>
+<div id="baumenue" class="tafel blatt" hidden><div class="reihe" id="reiter" style="margin-top:0"></div><div class="reihe" id="karten"></div></div>
+<div id="haus" class="tafel blatt" hidden>
+  <div class="kopf"><b id="h-name"></b><button id="h-zu" aria-label="Schließen">✕</button></div>
+  <div id="h-text" class="klein"></div><div class="reihe" id="h-knoepfe"></div>
 </div>
-<div id="auswahl" class="tafel" hidden>
-  <div class="kopf"><b id="a-name"></b><button id="a-zu" aria-label="Auswahl schließen">✕</button></div>
-  <div id="a-tun"></div><div id="a-beruf" class="klein"></div>
-  <div class="balken">🍓<span><i id="a-hunger"></i></span></div>
-  <div class="balken">💧<span><i id="a-durst"></i></span></div>
-  <div class="balken">💤<span><i id="a-wach"></i></span></div>
-  <div class="balken">🚽<span><i id="a-blase"></i></span></div>
-  <button id="a-frei">Selbst weitermachen</button>
-  <button id="a-alle">Alle Freien wählen</button>
-  <div class="klein">Tippe weitere Bewohner an, dann auf ein Ziel.</div>
+<div id="auswahl" class="tafel blatt" hidden>
+  <div class="kopf"><div><b id="a-name"></b><div id="a-tun" class="klein"></div></div><button id="a-zu" aria-label="Auswahl schließen">✕</button></div>
+  <div class="reihe" id="a-balken" style="flex-wrap:nowrap">
+    <div class="balken">🍓<span><i id="a-hunger"></i></span></div>
+    <div class="balken">💧<span><i id="a-durst"></i></span></div>
+    <div class="balken">💤<span><i id="a-wach"></i></span></div>
+  </div>
+  <div class="reihe"><button id="a-frei">Arbeit beenden</button><button id="a-alle">Alle Freien wählen</button></div>
 </div>
+<div id="setzen" class="tafel" hidden><button id="s-ja" class="gut" aria-label="Hier bauen">✓</button><button id="s-nein" class="weg" aria-label="Abbrechen">✕</button></div>
 <dialog id="innen">
   <div class="kopf"><b id="i-name"></b><button id="i-zu" aria-label="Schließen">✕</button></div>
   <canvas id="i-bild" width="720" height="600"></canvas>
@@ -82,15 +103,11 @@ dialog .gruppe{margin-top:16px}
 <dialog id="info">
   <h1>Bonfire Hollow</h1>
   <p>Dein Feuer ist das Herz der Senke. Nur in seinem Licht kann gearbeitet und gebaut werden.</p>
-  <p>Teile mit <b>+</b> und <b>−</b> die Arbeit ein. Wer frei ist, baut an deinen Baustellen.</p>
-  <p>Rohstoffe gehen zur Neige. Breite dich mit <b>Leuchtfeuern</b> aus: am Rand bauen, ein freier Bewohner trägt die Flamme hin.</p>
-  <p>Nachts kommen Schatten. <b>Wachen</b> vertreiben sie.</p>
-  <p>Wer Verschiedenes isst, arbeitet schneller. Tippe oben auf 🍓, um die Sorten zu sehen. Tiere jagen oder schlachten: Bewohner wählen, Tier antippen.</p>
-  <p>Niemand läuft durch Häuser oder Bäume. Wo viel gelaufen wird, entstehen Pfade, und gebaute Wege machen schneller.</p>
-  <p>Tippe auf ein Gebäude, um hineinzuschauen. Häuser kannst du dort ausbauen.</p>
-  <p>Alle essen, trinken und schlafen von selbst. Tippe jemanden an und dann ein Ziel, um selbst Befehle zu geben.</p>
-  <p>Karte mit einem Finger schieben, mit zwei Fingern zoomen.</p>
-  <div class="gruppe"><button id="weiter" class="an">Weiter</button><button id="nacht">🌙 Nacht ansehen</button><button id="neu">Neu beginnen</button></div>
+  <p><b>Leute schicken:</b> Person antippen, dann Baum, Fels, Beeren, Gold oder Tier.</p>
+  <p><b>Bauen:</b> Knopf unten rechts, Gebäude verschieben, mit ✓ bestätigen.</p>
+  <p><b>Gebäude und Feuer</b> antippen, um dort etwas zu tun.</p>
+  <p class="klein">Karte mit einem Finger schieben, mit zwei Fingern zoomen. Die Aufgabe links zeigt dir den nächsten Schritt.</p>
+  <div class="gruppe" style="display:flex;gap:8px;flex-wrap:wrap"><button id="weiter" class="an">Weiter</button><button id="nacht">🌙 Nacht ansehen</button><button id="neu">Neu beginnen</button></div>
 </dialog>
 <script src="assets.js"></script>
 <script src="js/logik.js"></script>
@@ -99,6 +116,7 @@ dialog .gruppe{margin-top:16px}
 <script src="js/nacht.js"></script>
 <script src="js/tiere.js"></script>
 <script src="js/bauten.js"></script>
+<script src="js/aufgaben.js"></script>
 <script src="js/bedienung.js"></script>
 </body>
 </html>
