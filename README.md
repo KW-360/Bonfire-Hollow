@@ -2,7 +2,7 @@
 
 Aufbauspiel von oben: Ein Feuer, ein paar Leute und viel Dunkelheit.
 
-**Spielen:** https://kw-360.github.io/bonfire-hollow/
+**Spielen:** https://kw-360.github.io/Bonfire-Hollow/
 
 Auf dem iPad in Safari öffnen, dann **Teilen → Zum Home-Bildschirm**.
 Der Spielstand bleibt auf dem Gerät.
