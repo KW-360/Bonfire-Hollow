@@ -102,10 +102,17 @@ function setzeFluss() {
   S.tiere = S.tiere.filter(a => dingBei(Math.round(a.x), Math.round(a.y))?.art !== "wasser");
 }
 const BIOME = [null, {name:"Schnee", boden:"#e4ecee", halm:"#b9cbd0"}, {name:"Steppe", boden:"#cdb56a", halm:"#a58c45"}, {name:"Moor", boden:"#5f7350", halm:"#46583c"}, {name:"Finsterwald", boden:"#4a7040", halm:"#2f4d2c"}];
+// Die Landschaften gehören zur Welt: S.versatz merkt, wie weit sie beim Start verschoben wurde.
 function biom(x, y) {
-  const dx = x - MITTE, dy = y - MITTE, w = Math.atan2(dy, dx);
-  if (Math.hypot(dx, dy) < 34 + Math.sin(w * 7) * 3 + Math.sin(x * .5) + Math.sin(y * .4)) return 0;
+  const v = S.versatz, dx = x - MITTE - (v ? v[0] : 0), dy = y - MITTE - (v ? v[1] : 0), w = Math.atan2(dy, dx);
+  if (Math.hypot(dx, dy) < (v ? 21 : 34) + Math.sin(w * 7) * 3 + Math.sin(x * .5) + Math.sin(y * .4)) return 0;
   return 1 + Math.floor((w + 3.1416 + (S.saat % 628) / 100 + Math.sin((x + y) * .12) * .2) / 1.5708) % 4;
+}
+const LANDNAMEN = ["🌳 Wiese", "❄️ Schnee", "🏜️ Steppe", "🐸 Moor", "🌲 Finsterwald"];
+function springeZu(k) {
+  let ziel = [MITTE, MITTE];
+  if (k) for (let i = 0; i < 64; i++) { const a = i / 64 * 6.283, x = Math.round(MITTE + Math.cos(a) * 44), y = Math.round(MITTE + Math.sin(a) * 44); if ([[0,0],[9,0],[-9,0],[0,9],[0,-9]].every(([p, q]) => biom(x + p, y + q) === k)) { ziel = [x, y]; break; } }
+  plan = {x:ziel[0], y:ziel[1]}; [kam.x, kam.y] = iso(...ziel);
 }
 
 /* ----- Familien und Alter ----- */

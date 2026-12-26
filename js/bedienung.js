@@ -369,6 +369,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { sic
 const laufKnopf = () => $("laufen").textContent = weiterlaufen ? "⏳ Läuft weiter: an" : "⏳ Läuft weiter: aus";
 $("laufen").onclick = () => { weiterlaufen = !weiterlaufen; try { localStorage.setItem("bonfire-hollow-weiter", weiterlaufen ? "1" : "0"); } catch {} laufKnopf(); };
 laufKnopf();
+LANDNAMEN.forEach((name, k) => $("startland").append(knopf(name, () => springeZu(k))));
 const bekannt = laden();
 ergaenze(); neueDaecher(); nachholen();
 groesse(); if (S.start) beginneStart(); else zumLager(); zeigeKarten(); anzeige(); startText();

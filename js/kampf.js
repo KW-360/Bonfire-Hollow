@@ -170,10 +170,10 @@ function tippeRuine(d) {
 }
 
 /* ----- Startplatz wählen ----- */
-function beginneStart() { S.start = "ort"; wahl = null; plan = {x:MITTE, y:MITTE}; kam.z = .6; [kam.x, kam.y] = iso(MITTE, MITTE); }
+function beginneStart() { S.start = "ort"; S.versatz ||= [0, 0]; wahl = null; plan = {x:MITTE, y:MITTE}; kam.z = .6; [kam.x, kam.y] = iso(MITTE, MITTE); }
 function startText() {
   document.body.classList.toggle("start", !!S.start);
-  const info = $("startinfo"); info.hidden = !S.start;
+  const info = $("startinfo"); info.hidden = !S.start; $("startland").hidden = S.start !== "ort";
   if (S.start) setze$("startinfo", S.start === "ort" ? "<b>Wo soll dein Feuer brennen?</b><br>Schiebe die Karte, tippe auf einen Platz und bestätige mit ✓." : S.start === "haus" ? "<b>Stelle dein erstes Haus auf.</b><br>Verschieben, dann ✓." : "<b>Jetzt das Wachhaus.</b><br>Verschieben, dann ✓.");
 }
 function maleStart() {
@@ -189,7 +189,7 @@ function maleStart() {
 }
 function startTippe(px, py) {
   if (S.start !== "ort") return setzeAuf(px, py);
-  const [x, y] = welt(px, py).map(Math.round), k = v => Math.max(MITTE - 30, Math.min(MITTE + 30, v));
+  const [x, y] = welt(px, py).map(Math.round), k = v => Math.max(20, Math.min(N - 20, v));
   plan = {x:k(x), y:k(y)};
 }
 function startJa() {
@@ -221,7 +221,18 @@ function verlege(dx, dy) {
   for (const a of S.tiere) { a.x += dx; a.y += dy; a.zx += dx; a.zy += dy; }
   S.tiere = S.tiere.filter(a => drin(a.x, a.y));
   ordne();
-  for (let y = 1; y < N - 2; y++) for (let x = 1; x < N - 2; x++) if (!drin(x - dx, y - dy) && Math.random() < .22 && !dingBei(x, y)) lege({art:"baum", x, y, ruhe:0, menge:VORRAT.baum});
+  S.versatz = [dx, dy]; bodenSaat = null;
+  // Was neu ins Bild rückt, bekommt Wälder, Felsen, Beeren und Herden wie der Rest der Welt.
+  const leer = (x, y) => x >= 1 && y >= 1 && x < N - 2 && y < N - 2 && !drin(x - dx, y - dy);
+  const setze = (art, x, y) => { if (leer(x, y) && !dingBei(x, y)) lege({art, x, y, ruhe:0, menge:VORRAT[art]}); };
+  for (let y = 1; y < N - 2; y++) for (let x = 1; x < N - 2; x++) if (Math.random() < .08) setze("baum", x, y);
+  for (let j = 6; j < N - 6; j += 11) for (let i = 6; i < N - 6; i += 11) {
+    const x = i + Math.floor(Math.random() * 7) - 3, y = j + Math.floor(Math.random() * 7) - 3, w = Math.random();
+    if (!leer(x, y)) continue;
+    if (w > .9) { const art = ["hirsch","schwein","kuh","schaf"][Math.floor(Math.random() * 4)]; for (let k = 0; k < 3; k++) neuesTier(art, x + Math.random() * 3, y + Math.random() * 3, false); continue; }
+    const [art, n, r] = w < .45 ? ["baum",28,5] : w < .58 ? ["fels",8,3] : w < .68 ? ["gold",6,2.5] : w < .79 ? ["busch",6,3] : w < .9 ? ["apfel",6,3] : ["baum",10,3];
+    for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * r; setze(art, Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d)); }
+  }
   S.pfad = {};
 }
 // Rund ums Feuer: freier Platz und genug für den Anfang, dazu die Ruinen.
