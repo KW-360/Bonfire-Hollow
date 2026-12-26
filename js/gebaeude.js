@@ -139,14 +139,14 @@ function zeichneInnen() {
   const dialog = document.getElementById("innen");
   if (!dialog.open || !offen) return;
   const d = offen, name = innenName(d), knopf = document.getElementById("i-ausbau");
-  if (!name) { dialog.close(); return; }
+  if (!name || name === "leuchtfeuer") { dialog.close(); return; }
   g = ig; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 720, 600);
   g.scale(2, 2); g.translate(180, 195);
   setze("innen_" + name);
 
   const hier = S.leute.map((l, i) => ({l, i})).filter(({l}) => drinnen(l) && l.tun.x === d.x && l.tun.y === d.y);
   if (d.art === "lager") {
-    const voll = k => Math.min(1, S[k] / lagerMax());
+    const voll = k => Math.min(1, S[k] / 400);
     for (let n = 0; n < Math.ceil(voll("holz") * 12); n++) { const a = 26 + (n % 4) * 15 + Math.floor(n / 4) * 8, b = -24 + (n % 4) * 8 + Math.floor(n / 4) * 4 - Math.floor(n / 4) * 14; oval(a, b, 9, 9, "#8a5a32"); oval(a, b, 6, 6, "#e0b478"); }
     for (let n = 0; n < Math.ceil(voll("essen") * 9); n++) { const a = -48 + (n % 3) * 24, b = 20 + (n % 3) * 9 - Math.floor(n / 3) * 16; oval(a, b, 12, 12, rund(a - 4, b - 4, 18, "#eedcae", "#b99a62")); oval(a, b - 12, 5, 4, "#c9ab72"); }
     for (let n = 0; n < Math.ceil(voll("stein") * 9); n++) oval(52 + (n % 3) * 13 - Math.floor(n / 3) * 4, 6 + (n % 3) * 5 + Math.floor(n / 3) * 10, 8, 6, "#9d9f9c");
@@ -171,11 +171,11 @@ function zeichneInnen() {
   g = g0;
 
   document.getElementById("i-name").textContent = d.art === "huette" ? `${HAUS[d.stufe].name} · ${HAUS[d.stufe].betten} ${d.stufe > 1 ? "Betten" : "Bett"}` : BAUTEN[d.art].name;
-  const info = {lager:`Platz für je ${lagerMax()} Holz, Essen und Stein.`, latrine:"Wer muss, geht hierher statt ins Gebüsch.", werkbank:"Gute Werkzeuge: Alle sammeln schneller.", wachhaus:`Wachen: ${S.leute.filter(l => l.beruf === "wache").length} von ${wachPlaetze()}. Teile sie unten mit 🛡️ ein.`}[d.art];
+  const info = {lager:"Abgabestelle: Wer in der Nähe arbeitet, hat kurze Wege.", latrine:"Wer muss, geht hierher statt ins Gebüsch.", werkbank:"Gute Werkzeuge: Alle sammeln schneller.", wachhaus:`Wachen: ${S.leute.filter(l => l.beruf === "wache").length} von ${wachPlaetze()}. Teile sie unten mit 🛡️ ein.`}[d.art];
   document.getElementById("i-text").textContent = info || (hier.length ? "Drinnen: " + hier.map(h => h.l.name).join(", ") : "Gerade ist niemand da.");
   const n = d.art === "huette" ? HAUS[d.stufe + 1] : null;
   knopf.hidden = !n;
-  if (n) { const text = `Ausbauen: ${n.name} (${n.holz}🪵 ${n.stein}🪨)`; if (knopf.textContent !== text) knopf.textContent = text; knopf.disabled = S.holz < n.holz || S.stein < n.stein; }
+  if (n) { const text = `Ausbauen: ${n.name} (${preis(n)})`; if (knopf.textContent !== text) knopf.textContent = text; knopf.disabled = !reicht(n); }
 }
 document.getElementById("i-zu").onclick = () => document.getElementById("innen").close();
 document.getElementById("i-ausbau").onclick = () => {

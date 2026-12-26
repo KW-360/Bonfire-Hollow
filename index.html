@@ -48,6 +48,8 @@ dialog .gruppe{margin-top:16px}
   <span title="Holz">🪵 <span id="holz"></span></span>
   <span title="Essen">🍓 <span id="essen"></span></span>
   <span title="Stein">🪨 <span id="stein"></span></span>
+  <span title="Gold">🪙 <span id="gold"></span></span>
+  <span title="Erfahrung der Wachen">⭐ <span id="xp"></span></span>
   <span title="Bewohner und Schlafplätze">🧑 <span id="leute"></span></span>
   <span title="Glut des Feuers">🔥 <span id="glut"></span></span>
   <span id="tageszeit"></span>
@@ -66,7 +68,8 @@ dialog .gruppe{margin-top:16px}
   <div class="balken">💤<span><i id="a-wach"></i></span></div>
   <div class="balken">🚽<span><i id="a-blase"></i></span></div>
   <button id="a-frei">Selbst weitermachen</button>
-  <div class="klein">Tippe auf ein Ziel, um einen Befehl zu geben.</div>
+  <button id="a-alle">Alle Freien wählen</button>
+  <div class="klein">Tippe weitere Bewohner an, dann auf ein Ziel.</div>
 </div>
 <dialog id="innen">
   <div class="kopf"><b id="i-name"></b><button id="i-zu" aria-label="Schließen">✕</button></div>
@@ -78,16 +81,19 @@ dialog .gruppe{margin-top:16px}
   <h1>Bonfire Hollow</h1>
   <p>Dein Feuer ist das Herz der Senke. Nur in seinem Licht kann gearbeitet und gebaut werden.</p>
   <p>Teile mit <b>+</b> und <b>−</b> die Arbeit ein. Wer frei ist, baut an deinen Baustellen.</p>
+  <p>Rohstoffe gehen zur Neige. Breite dich mit <b>Leuchtfeuern</b> aus: am Rand bauen, ein freier Bewohner trägt die Flamme hin.</p>
+  <p>Nachts kommen Schatten. <b>Wachen</b> vertreiben sie.</p>
   <p>Niemand läuft durch Häuser oder Bäume. Wo viel gelaufen wird, entstehen Pfade, und gebaute Wege machen schneller.</p>
   <p>Tippe auf ein Gebäude, um hineinzuschauen. Häuser kannst du dort ausbauen.</p>
   <p>Alle essen, trinken und schlafen von selbst. Tippe jemanden an und dann ein Ziel, um selbst Befehle zu geben.</p>
   <p>Karte mit einem Finger schieben, mit zwei Fingern zoomen.</p>
-  <div class="gruppe"><button id="weiter" class="an">Weiter</button><button id="neu">Neu beginnen</button></div>
+  <div class="gruppe"><button id="weiter" class="an">Weiter</button><button id="nacht">🌙 Nacht ansehen</button><button id="neu">Neu beginnen</button></div>
 </dialog>
 <script src="assets.js"></script>
 <script src="js/logik.js"></script>
 <script src="js/grafik.js"></script>
 <script src="js/gebaeude.js"></script>
+<script src="js/nacht.js"></script>
 <script src="js/bedienung.js"></script>
 </body>
 </html>

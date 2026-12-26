@@ -63,10 +63,19 @@ for (const [name, k] of [["tanne1", 1], ["tanne2", .86]]) platzhalter[name] = vo
 });
 const BAEUME = ["laubbaum1","tanne1","laubbaum2","laubbaum3","tanne2","laubbaum1"];
 platzhalter.stumpf = vorlage(40, 30, 20, 18, () => { poly("#5c3d22", [-9,0], [-8,-9], [8,-9], [9,0]); oval(0, 0, 9, 4, "#5c3d22"); oval(0, -9, 8, 4, "#c0915a"); oval(0, -9, 4, 2, "#8a5a32"); });
-for (const [name, grau] of [["fels", false], ["fels_leer", true]]) platzhalter[name] = vorlage(80, 60, 40, 44, () => {
-  for (const [x, y, rx, ry] of grau ? [[0,-7,24,14],[18,-3,12,9]] : [[0,-14,27,21],[20,-6,16,13],[-21,-4,13,10]])
-    oval(x, y, rx, ry, rund(x - rx * .4, y - ry * .5, rx * 1.7, grau ? "#b4b4b0" : "#e3e2da", grau ? "#7d8082" : "#9d9f9c", "#5f6468"), -.12);
-  if (!grau) { oval(-6, -30, 13, 4.5, "#7faa44", -.15); oval(2, -32, 6, 3, "#9cc456"); }
+const felsBlock = (x, y, w, h, f) => {
+  const A=[x-w,y], B=[x-w*.75,y-h*.72], C=[x-w*.12,y-h], D=[x+w*.62,y-h*.78], E=[x+w,y-h*.1], F=[x+w*.45,y+h*.22], G=[x-w*.45,y+h*.18], M=[x+w*.08,y-h*.5];
+  poly(f[1], A,B,C,D,E,F,G); poly(f[0], B,C,D,M); poly(f[0]+"99", A,B,M,G); poly(f[2], M,D,E,F); linie("#4a4f5455", 1.2, A,B,C,D,E,F,G,A); linie("#ffffff66", 1.2, B,C,D);
+};
+for (const [name, gold] of [["fels", false], ["gold", true]]) platzhalter[name] = vorlage(80, 70, 40, 52, () => {
+  const f = gold ? ["#b9a58a","#8d7a62","#5f5040"] : ["#d7d5cc","#a3a5a1","#6e7377"];
+  felsBlock(-2, -5, 25, 34, f); felsBlock(19, 0, 15, 20, f); felsBlock(-21, 2, 11, 13, f);
+  if (gold) for (const [x, y, r] of [[-10,-24,6],[4,-12,5],[14,-6,4],[-20,-3,3.5],[2,-31,3.5]]) { poly("#ffc727", [x-r,y], [x,y-r], [x+r,y], [x,y+r*.8]); poly("#fff1a8", [x-r,y], [x,y-r], [x,y]); }
+});
+platzhalter.reisig = vorlage(40, 26, 20, 16, () => { for (const [a, b, c, d] of [[-13,2,10,-5],[-10,-5,13,3],[-4,6,6,-9],[-12,-1,4,5]]) { linie("#6b4424", 3, [a,b], [c,d]); linie("#8a5c34", 2, [(a+c)/2,(b+d)/2], [(a+c)/2+4,(b+d)/2-6]); } });
+platzhalter.leuchtfeuer = vorlage(70, 90, 35, 70, () => {
+  poly("#8d9094", [-22,4], [-16,-26], [16,-26], [22,4], [0,12]); poly("#b9bcbe", [-22,4], [-16,-26], [0,-22], [0,12]); for (const y of [-15,-3]) linie("#6e737766", 1.5, [-19,y], [19,y]);
+  poly("#4a4f55", [-24,-40], [24,-40], [14,-24], [-14,-24]); oval(0, -40, 24, 8, "#2e3338"); linie("#6b4424", 6, [-14,-44], [12,-40]); linie("#8a5c34", 5, [-10,-38], [14,-45]);
 });
 for (const [name, voll] of [["busch", true], ["busch_leer", false]]) platzhalter[name] = vorlage(60, 50, 30, 36, () => {
   const z = zufall(4711);
@@ -122,7 +131,7 @@ function stueck(sx, sy) {
   }
   g = g0; s = {c, x0, y0};
   stuecke.set(key, s);
-  if (stuecke.size > 30) stuecke.delete(stuecke.keys().next().value);
+  if (stuecke.size > 48) stuecke.delete(stuecke.keys().next().value);
   return s;
 }
 function maleBoden() {
@@ -195,9 +204,15 @@ function maleDing(d, u, v) {
     const b = baumBild(d);
     if (d.ruhe > 0) return setze("stumpf", u + b.dx, v + b.dy);
     schatten(u + b.dx, v + b.dy, 34, 14); maleBaum(d, u, v);
-  } else if (d.art === "fels") {
+  } else if (d.art === "stumpf") { const b = baumBild(d); setze("stumpf", u + b.dx, v + b.dy); }
+  else if (d.art === "reisig") setze("reisig", u, v);
+  else if (d.art === "leuchtfeuer") {
+    schatten(u, v + 4, 24, 10); setze("leuchtfeuer", u, v);
+    if (d.an) for (const [c, w, h] of [["#e8431c",15,46],["#ff8a1f",11,34],["#ffc53d",7,22]]) { const f = h * (1 + .12 * Math.sin(t * 9 + d.x + w)); form(c, () => { g.moveTo(u - w, v - 40); g.quadraticCurveTo(u - w, v - 40 - f * .6, u + Math.sin(t * 5 + w) * 4, v - 40 - f); g.quadraticCurveTo(u + w, v - 40 - f * .6, u + w, v - 40); g.quadraticCurveTo(u, v - 32, u - w, v - 40); }); }
+  } else if (d.art === "fels" || d.art === "gold") {
     const w = d.stoss !== undefined && t - d.stoss < .25 ? Math.sin(t * 60) * 2 : 0;
-    schatten(u, v, 28, 10); setze(d.ruhe > 0 ? "fels_leer" : "fels", u + w, v);
+    schatten(u, v, 28, 10); setze(d.art, u + w, v);
+    if (d.art === "gold") { const p = (t * .5 + d.x * .37 + d.y) % 1; if (p < .3) { const a = Math.sin(p / .3 * 3.14) * 6; linie("#fff8c0", 1.6, [u - 9 - a, v - 24], [u - 9 + a, v - 24]); linie("#fff8c0", 1.6, [u - 9, v - 24 - a], [u - 9, v - 24 + a]); } }
   } else if (d.art === "busch") {
     const w = d.stoss !== undefined && t - d.stoss < .4 ? Math.sin(t * 40) * 3 : Math.sin(t * 1.7 + d.x + d.y) * .8;
     schatten(u, v, 20, 8); setze(d.ruhe > 0 ? "busch_leer" : "busch", u + w, v + 4);
@@ -210,10 +225,6 @@ function maleDing(d, u, v) {
     if (k && !sprite(name).eigen) for (let i = 0; i < 4; i++) { const p = (t * .22 + i / 4 + d.x * .13) % 1; oval(u + k[0] + p * 26, v + o + k[1] - p * 60, 4 + p * 11, 3.5 + p * 9, `rgba(245,243,235,${.5 * (1 - p)})`); }
   } else if (d.art === "brunnen") { schatten(u, v + 4, 30, 12); setze("brunnen", u, v); }
   else if (d.art === "bau") maleBau(d, u, v);
-  else if (d.art === "fackel") {
-    schatten(u, v, 9, 4); linie("#6b4a2b", 6, [u, v + 4], [u, v - 30]);
-    const f = Math.sin(t * 9 + d.x * 3) * 2; oval(u, v - 37, 6, 10 + f, "#ff7a1f"); oval(u, v - 34, 3.4, 5 + f * .5, "#ffe08a");
-  }
 }
 
 function maleWasser() {
@@ -276,11 +287,18 @@ function figur(l, i, pose, ph, hieb) {
   else if (pose === "essen") { hueft = -9; neig = .06; beine = [[1.45,1.2],[1.2,.9]]; const s = klemm(Math.sin(t*5)*1.5+.3); arme = [[misch(.7,1.1,s), misch(.9,1.9,s)], [.9,.6]]; }
   else if (pose === "sitzen") { hueft = -9; neig = .06; beine = [[1.45,1.2],[1.2,.9]]; const w = Math.sin(t*5+i)*.07; arme = [[1.25+w,-.15],[1.05-w,-.05]]; }
 
+  if (pose === "schreck") { arme = [[2.7 + Math.sin(t*22)*.1, .4], [-2.7, -.4]]; beine = [[.35,.2],[-.35,.1]]; }
+  else if (pose === "tanzen") { const s = Math.sin(t*7 + i); hueft = -22 - Math.abs(s)*4; neig = s*.14; arme = [[2.3 + s*.7, .5], [-2.3 + s*.7, -.5]]; beine = [[Math.max(0,s)*.7, Math.max(0,s)*1.1], [-Math.max(0,-s)*.7, Math.max(0,-s)*.3]]; }
+  else if (pose === "erzaehlen") { hueft = -9; beine = [[1.45,1.2],[1.2,.9]]; arme = [[1.6 + Math.sin(t*4)*.8, .5], [-1.2 - Math.sin(t*4+1)*.6, -.4]]; }
+  else if (pose === "trommeln") { hueft = -9; beine = [[1.45,1.2],[1.2,.9]]; arme = [[1.0 + Math.sin(t*14)*.35, .7], [.9 - Math.sin(t*14)*.35, .7]]; }
   const bei = (n, dunkel) => { const [a, k] = beine[n], h = [n ? -3 : 3, hueft], knie = bein(...h, a, 11), fuss = bein(...knie, a - k, 11);
     glied("oberschenkel", h, knie, dunkel, 6.5); glied("unterschenkel", knie, fuss, dunkel, 6); if (!eigene.unterschenkel) linie("#2a1c10", 6, fuss, [fuss[0] + 5, fuss[1]]); };
   const hals = bein(0, hueft, Math.PI - neig, 19), sch = [hals[0], hals[1] + 3];
   const arm = (n, farbe, mitHand) => { const [a, b] = arme[n], el = bein(...sch, a, 9), h = bein(...el, a + b, 9);
     glied("oberarm", sch, el, farbe, 5.5); glied("unterarm", el, h, farbe, 5); if (mitHand && !eigene.unterarm) oval(...h, 2.8, 2.8, "#f2c296"); return h; };
+  if ((pose === "sitzen" || pose === "essen") && !l.ohneSitz) {
+    linie("#5c3d22", 11, [-13, -3], [6, -3]); linie("#8a5a32", 7, [-13, -5], [6, -5]); oval(7, -3.5, 4, 5.6, "#e0b478"); oval(7, -3.5, 1.8, 2.6, "#a5754a");
+  }
   bei(1, "#33251a"); arm(1, col); if (!eigene.oberarm) arm(1, "#00000044"); bei(0, "#4a3020");
   if (eigene.rumpf) glied("rumpf", [sch[0], sch[1] - 3], [0, hueft + 4], col, 14);
   else { poly(col, [-9, hueft+3], [sch[0]-8, sch[1]-1], [sch[0]+8, sch[1]-1], [9, hueft+3]); oval(sch[0], sch[1], 8, 4, col); linie("#4a3320", 3.2, [-8, hueft-3], [8, hueft-3]); linie("#ffffff33", 3, [sch[0]-5, sch[1]+1], [-5, hueft-7]); }
@@ -294,9 +312,14 @@ function figur(l, i, pose, ph, hieb) {
     form(haar, () => { g.moveTo(k[0]-10, k[1]+2); g.quadraticCurveTo(k[0]-13, k[1]-13, k[0]+1, k[1]-12); g.quadraticCurveTo(k[0]+13, k[1]-11, k[0]+10, k[1]-2); g.quadraticCurveTo(k[0]+1, k[1]-10, k[0]-3, k[1]-3); g.quadraticCurveTo(k[0]-6, k[1]+4, k[0]-10, k[1]+2); });
   }
   const hand = arm(0, col, true);
+  if (pose === "trommeln") { oval(13, -8, 8, 4, "#e0c9a0"); linie("#8a5a32", 9, [13, -7], [13, 0]); }
+  if (l.flamme || l.beruf === "wache" && nacht > .5 && l.fackel > 0 && pose !== "liegen") {
+    const f = (Math.sin(t * 11 + i) * 2 + 10) * (l.flamme ? 1 : .5 + l.fackel / 200);
+    linie("#7a5533", 3.4, [hand[0]-1, hand[1]+8], [hand[0]+5, hand[1]-18]); oval(hand[0]+6, hand[1]-24, 6, f, "#ff7a1f"); oval(hand[0]+6, hand[1]-22, 3.2, f * .5, "#ffe08a");
+  }
   if (l.beruf === "wache" && pose !== "liegen") {
     oval(k[0], k[1] - 7, 10, 6, "#8d9298"); poly("#8d9298", [k[0]-4, k[1]-11], [k[0], k[1]-18], [k[0]+4, k[1]-11]);
-    linie("#7a5533", 2.6, [hand[0]+2, hand[1]+14], [hand[0]+2, hand[1]-30]); poly("#d5d9dd", [hand[0]-1.5, hand[1]-29], [hand[0]+2, hand[1]-39], [hand[0]+5.5, hand[1]-29]);
+    if (!(nacht > .5 && l.fackel > 0)) { linie("#7a5533", 2.6, [hand[0]+2, hand[1]+14], [hand[0]+2, hand[1]-30]); poly("#d5d9dd", [hand[0]-1.5, hand[1]-29], [hand[0]+2, hand[1]-39], [hand[0]+5.5, hand[1]-29]); }
   }
   if (werkzeug) {
     const [a, b] = arme[0], r = a + b + misch(.55, .95, hieb), spitze = bein(...hand, r, 19);
@@ -323,7 +346,7 @@ const schwung = z => { const p = (z % .8) / .8; return p < .3 ? 1 - p / .3 : p <
 function maleMensch(l, i, u, v) {
   const a = l.tun, da = !!a?.da, schlaeft = a?.art === "schlafen" && da;
   if (drinnen(l)) { if (schlaeft && i % 2 === 0) zzz(u + 16, v - 70, i); return; }
-  if (l === gewaehlt) { g.strokeStyle = "#fff6c0"; g.lineWidth = 2.5; g.beginPath(); g.ellipse(u, v + 8, 17, 8.5, 0, 0, 7); g.stroke(); }
+  if (gewaehlte.includes(l)) { g.strokeStyle = "#fff6c0"; g.lineWidth = 2.5; g.beginPath(); g.ellipse(u, v + 8, 17, 8.5, 0, 0, 7); g.stroke(); }
   const weg = l.vu === undefined ? 0 : Math.hypot(u - l.vu, v - l.vv);
   if (weg > .05 && weg < 30) { l.gang = (l.gang || 0) + weg * .17; if (Math.abs(u - l.vu) > .1) l.blick = u > l.vu ? 1 : -1; }
   l.vu = u; l.vv = v;
@@ -337,14 +360,20 @@ function maleMensch(l, i, u, v) {
     if (ziel) { const [zu] = iso(...ziel); if (Math.abs(zu - u) > 4) blick = l.blick = zu > u ? 1 : -1; }
   } else if (!a && weg <= .05 && Math.hypot(l.x - MITTE, l.y - MITTE) < 2.2) { pose = "sitzen"; blick = iso(MITTE, MITTE)[0] > u ? 1 : -1; }
   if (schlaeft) pose = "liegen";
+  if (a?.art === "nacht" && da && weg <= .05) { pose = nachtPose(a); blick = iso(MITTE, MITTE)[0] > u ? 1 : -1; }
+  if (a?.art === "wachen" && a.kampf) { pose = "bauen"; hieb = schwung(a.zeit); }
+  if (l.angst > 0 && pose === "gehen") pose = "schreck";
+  if (l.schreck > 0) pose = "schreck";
+  if (l.spass?.liegt > 0) pose = "liegen";
+  if (schlaeft && !a.bett) { oval(u, v + 8, 26, 12, "#9c7146"); oval(u - 6, v + 5, 14, 7, "#c9a272"); }
 
   schatten(u, v + 8, 12, 5);
-  g.save(); g.translate(u, v + 8); g.scale(blick * MENSCH, MENSCH);
-  if (schlaeft) { g.translate(18, -6); g.rotate(-Math.PI / 2); }
+  g.save(); g.translate(u, v + 8 - (l.schreck > 0 ? Math.abs(Math.sin(l.schreck * 9)) * 9 : 0)); g.scale(blick * MENSCH, MENSCH);
+  if (pose === "liegen") { g.translate(18, -6); g.rotate(-Math.PI / 2); }
   figur(l, i, pose, ph, hieb);
   g.restore();
   if (schlaeft) zzz(u + 14, v - 14, i);
-  const not = l.durst < 30 ? "💧" : l.hunger < 30 ? "🍓" : l.wach < 20 && !schlaeft ? "💤" : null;
+  const not = l.schreck > 0 ? "❗" : l.spass?.lacht > 0 ? "😂" : l.durst < 30 ? "💧" : l.hunger < 30 ? "🍓" : l.wach < 20 && !schlaeft ? "💤" : null;
   if (not) { oval(u + 14, v - 42, 11, 10, "#fffdf5"); g.font = "12px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(not, u + 14, v - 41); }
 }
 function zzz(u, v, i) { const p = (t * .5 + i * .3) % 1; g.fillStyle = `rgba(255,255,255,${1 - p})`; g.font = "bold 14px system-ui"; g.fillText("z", u + p * 10, v - p * 22); }
@@ -398,7 +427,8 @@ function maleLicht() {
   };
   const innen = mischfarbe([255,255,255], [255,232,196], nacht), aussen = mischfarbe([255,255,255], [150,104,100], nacht);
   fleck(MITTE, MITTE, radius() + Math.sin(t * 7) * .08, innen, aussen);
-  for (const d of S.dinge) if (d.art === "fackel") fleck(d.x, d.y, 3, innen, aussen);
+  for (const d of LEUCHTEN) fleck(d.x, d.y, 6, innen, aussen);
+  for (const l of S.leute) if (l.beruf === "wache" && l.fackel > 0 && nacht > .3 && !drinnen(l)) fleck(l.x, l.y, 1.2 + l.fackel / 80, innen, aussen);
   g.save(); g.globalCompositeOperation = "multiply"; g.drawImage(licht, 0, 0, W, H); g.restore();
 }
 function schein(px, py, r, farbe) { g.fillStyle = rund(px, py, r, farbe, "rgba(0,0,0,0)"); g.fillRect(px - r, py - r, 2 * r, 2 * r); }
@@ -420,10 +450,12 @@ function zeichne(jetzt) {
   for (const d of zierde) liste.push({k:d.x + d.y, d, x:d.x, y:d.y});
   for (const d of S.dinge) if (d.art !== "wasser") { const [x, y] = mitte(d); liste.push({k:d.art === "beet" ? x + y - .6 : x + y, d, x, y}); }
   liste.push({k:MITTE * 2, feuer:true, x:MITTE, y:MITTE});
+  for (const m of MONSTER) liste.push({k:m.x + m.y, m, x:m.x, y:m.y});
+  for (const h of HUEHNER) liste.push({k:h.x + h.y, h, x:h.x, y:h.y});
   S.leute.forEach((l, i) => liste.push({k:l.x + l.y, l, i, x:l.x, y:l.y}));
   for (const e of effekte) if (e.art === "fall" && t - e.t0 < DAUER.fall) liste.push({k:e.x + e.y + .01, sturz:e, x:e.x, y:e.y});
   liste.sort((a, b) => a.k - b.k);
-  wichtig = [[fu, fv], ...S.leute.map(l => iso(l.x, l.y)), ...S.dinge.filter(d => ["beet","fackel","bau","wasser",...GEBAEUDE].includes(d.art)).map(d => iso(...mitte(d)))];
+  wichtig = [[fu, fv], ...S.leute.map(l => iso(l.x, l.y)), ...S.dinge.filter(d => ["beet","bau","wasser",...GEBAEUDE].includes(d.art)).map(d => iso(...mitte(d)))];
   const sx = W / 2 / kam.z + 110, sy = H / 2 / kam.z + 180;
   for (const e of liste) {
     const [u, v] = iso(e.x, e.y);
@@ -431,6 +463,8 @@ function zeichne(jetzt) {
     if (e.feuer) { maleFeuer(u, v); if (S.ausbau) balken(u, v + 34, S.ausbau.fort / dauer(S.ausbau)); }
     else if (e.d) maleDing(e.d, u, v);
     else if (e.sturz) { const p = klemm((t - e.sturz.t0) / 1.1); maleBaum({x:e.x, y:e.y}, u, v, e.sturz.seite * 1.5 * p ** 2.4, 1 - klemm((t - e.sturz.t0 - 1.1) / .5)); }
+    else if (e.m) maleMonster(e.m, u, v);
+    else if (e.h) maleHuhn(e.h, u, v);
     else maleMensch(e.l, e.i, u, v);
   }
   maleEffekte(); maleGetier();
@@ -442,8 +476,10 @@ function zeichne(jetzt) {
   const [px, py] = schirm(MITTE, MITTE), st = (.4 + .6 * klemm(S.glut / 60)) * (1 + Math.sin(t * 11) * .03);
   schein(px, py - 40 * kam.z, (170 + 40 * S.stufe) * kam.z * st, `rgba(255,122,28,${.16 + .2 * nacht})`);
   if (nacht > .1) {
+    for (const l of S.leute) if (l.beruf === "wache" && l.fackel > 0 && !drinnen(l)) { const [a, b] = schirm(l.x, l.y); schein(a, b - 24 * kam.z, 80 * kam.z, `rgba(255,150,50,${.5 * nacht})`); }
+    maleAugen();
     for (const d of S.dinge) {
-      if (d.art === "fackel") { const [a, b] = schirm(d.x, d.y); schein(a, b - 36 * kam.z, 70 * kam.z, `rgba(255,150,50,${.45 * nacht})`); }
+      if (d.art === "leuchtfeuer" && d.an) { const [a, b] = schirm(d.x, d.y); schein(a, b - 50 * kam.z, 130 * kam.z, `rgba(255,140,40,${.5 * nacht})`); }
       const name = d.art === "huette" ? HAUS[d.stufe].bild : d.art;
       if (FENSTER[name] && !sprite(name).eigen) { const [a, b] = schirm(...mitte(d)); for (const [ox, oy] of FENSTER[name]) schein(a + ox * kam.z, b + (oy + 14) * kam.z, 24 * kam.z, `rgba(255,196,80,${.85 * nacht})`); }
     }

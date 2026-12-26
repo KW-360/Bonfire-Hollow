@@ -17,3 +17,7 @@ Der Spielstand bleibt auf dem Gerät.
 ## Eigene Grafiken einsetzen
 
 Alle Grafiken im Spiel sind gezeichnete Platzhalter. Eigene Bilder (PNG mit transparentem Hintergrund, eng zugeschnitten) kommen in den Ordner `assets/` und werden in `assets.js` eingetragen. Dort stehen auch die Namen.
+
+## Spielen
+
+Rohstoffe (Holz, Nahrung, Stein, Gold) sind endlich. Mit Leuchtfeuern am Rand des Lichts erschließt du neues Land. Nachts kommen Schatten, Wachen vertreiben sie. Im Menü (☰) gibt es „Nacht ansehen“.
