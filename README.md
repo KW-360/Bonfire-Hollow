@@ -21,3 +21,5 @@ Alle Grafiken im Spiel sind gezeichnete Platzhalter. Eigene Bilder (PNG mit tran
 ## Spielen
 
 Rohstoffe (Holz, Nahrung, Stein, Gold) sind endlich. Mit Leuchtfeuern am Rand des Lichts erschließt du neues Land. Nachts kommen Schatten, Wachen vertreiben sie. Im Menü (☰) gibt es „Nacht ansehen“.
+
+Nahrung: Beeren, Äpfel, Weizen (mit Mühle und Bäckerei als Brot), Fisch, Jagdwild und Tiere im Stall. Abwechslung macht die Bewohner schneller.

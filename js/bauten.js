@@ -1,0 +1,88 @@
+"use strict";
+/* ---------- Gebäude im Stil A: Fachwerk mit Ziegeln, schräg auf dem Feld ---------- */
+const SCHORNSTEIN = {}, FENSTER = {}, FLUEGEL = [0, -96];
+{
+  const misch2 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], heb = (p, h) => [p[0], p[1] - h];
+  const flaeche = (a, b, h) => (u, v) => heb(misch2(a, b, u), v * h);
+  const feld = (q, f, u0, v0, u1, v1) => poly(f, q(u0,v0), q(u1,v0), q(u1,v1), q(u0,v1));
+  let z = zufall(3);
+  function wand(q, dunkel, fach) {
+    feld(q, dunkel ? "#cdb98e" : "#efe0bd", 0, 0, 1, 1);
+    const k = "#5a3b24";
+    for (const u of [0,.33,.67,1]) linie(k, 3.6, q(u,0), q(u,1));
+    for (const v of fach) linie(k, 3.6, q(0,v), q(1,v));
+    linie(k, 2.4, q(0,fach[1]), q(.33,1)); linie(k, 2.4, q(1,fach[1]), q(.67,1));
+  }
+  const fenster = (q, u, v) => { feld(q, "#3b2515", u-.1, v-.03, u+.1, v+.27); feld(q, "#ffd36b", u-.07, v, u+.07, v+.23); linie("#3b2515", 1.4, q(u,v), q(u,v+.23)); linie("#3b2515", 1.4, q(u-.07,v+.12), q(u+.07,v+.12)); };
+  const tuer = (q, u, w, h) => { feld(q, "#3b2515", u-w/2-.03, 0, u+w/2+.03, h+.05); feld(q, "#7a4a26", u-w/2, 0, u+w/2, h); for (let i = 1; i < 4; i++) linie("#00000055", 1.2, q(u-w/2+w*i/4,0), q(u-w/2+w*i/4,h)); oval(...q(u+w/2-.06,.3), 2, 2, "#e8c35a"); };
+  const ZIEGEL = ["#b9492f","#7a2f1f"], BRAUN = ["#8a5c34","#5c3a20"], BLAU = ["#4f7396","#38546f"], STROH = ["#d9ae48","#8a6424"];
+  // Haus mit Satteldach; (0,0) ist die Mitte der Grundfläche.
+  function haus(name, o) {
+    const a = o.a || 92, b = o.b || 72, h = o.h || 46, rh = o.rh || 42, ov = 8;
+    const x = -(a - b) * .435, y = (a + b) * .215;
+    const S0 = [x, y], L = [x - b*.87, y - b*.43], R = [x + a*.87, y - a*.43];
+    poly("#8f8d86", L, S0, heb(S0,7), heb(L,7)); poly("#b3b1a9", S0, R, heb(R,7), heb(S0,7));
+    const l = heb(L,7), s = heb(S0,7), r = heb(R,7), links = flaeche(l, s, h), rechts = flaeche(s, r, h);
+    const fach = o.hoch ? [0,.48,1] : [0,.52,1];
+    wand(links, true, fach); wand(rechts, false, fach);
+    const spitze = heb(misch2(l, s, .5), h + rh), hinten = [spitze[0] + a*.87, spitze[1] - a*.43];
+    poly("#cdb98e", heb(l,h), heb(s,h), spitze); linie("#5a3b24", 3.4, heb(l,h), spitze, heb(s,h)); linie("#5a3b24", 3, misch2(heb(l,h), heb(s,h), .5), spitze);
+    tuer(links, .5, o.tor ? .5 : .3, o.tor ? .7 : o.hoch ? .42 : .62);
+    FENSTER[name] = [];
+    for (const u of o.fenster || [.28,.72]) for (const v of o.hoch ? [.14,.6] : [.4]) { fenster(rechts, u, v); FENSTER[name].push(rechts(u, v + .1)); }
+    const raus = [-ov*.87, ov*.43], weg = [ov*.87, -ov*.43], eL = heb(s,h), eR = heb(r,h);
+    const A = [spitze[0]+raus[0], spitze[1]+raus[1]-3], B = [hinten[0]+weg[0], hinten[1]+weg[1]-3], C = [eR[0]+weg[0]+5, eR[1]+weg[1]+8], D = [eL[0]+raus[0]+5, eL[1]+raus[1]+8], E = [heb(l,h)[0]+raus[0]-7, heb(l,h)[1]+raus[1]+5];
+    poly("#00000055", [D[0],D[1]+5], [C[0],C[1]+5], C, D);
+    const q = (u, v) => misch2(misch2(D, C, u), misch2(A, B, u), v);
+    const farbe = o.dach || ZIEGEL;
+    poly(farbe[0], D, C, B, A);
+    g.save(); g.beginPath(); g.moveTo(...D); for (const p of [C,B,A]) g.lineTo(...p); g.closePath(); g.clip();
+    const reihen = o.stroh ? 5 : 8;
+    for (let i = 0; i < reihen; i++) { const v = i/reihen; linie("#00000055", 2.2, q(0,v), q(1,v)); const n = o.stroh ? 50 : 13; for (let j = 0; j <= n; j++) { const u = (j + (i%2)*.5)/n; if (o.stroh) linie(z() < .5 ? "#00000033" : "#ffffff55", 1.4, q(u, v+.02), q(u + z()*.02, v + 1/reihen + .02)); else { linie("#00000040", 1.4, q(u,v), q(u, v+1/reihen)); if (z() < .3) poly("#ffffff22", q(u,v), q(u+1/n,v), q(u+1/n, v+1/reihen), q(u, v+1/reihen)); } } }
+    g.restore();
+    linie(farbe[1], 6, E, A, D); linie(farbe[1], 5, D, C); linie(farbe[1], 7, A, B);
+    if (o.kamin) { const [cx, cy] = q(.68, .72); poly("#8f8d86", [cx-8,cy+5], [cx+8,cy-3], [cx+8,cy-28], [cx-8,cy-20]); poly("#a9a79f", [cx-8,cy-20], [cx+8,cy-28], [cx+2,cy-33], [cx-13,cy-25]); SCHORNSTEIN[name] = [cx, cy - 34]; }
+    return {links, rechts, L, S0, R, A, B};
+  }
+  const bild = (name, male) => platzhalter[name] = vorlage(240, 250, 120, 195, () => { z = zufall(name.length * 977); male(); });
+  const fass = (x, y) => { form("#a06c3a", () => g.roundRect(x-8, y-20, 16, 22, 5)); for (const d of [-15,-5]) linie("#3b2515", 2, [x-8,y+d], [x+8,y+d]); oval(x, y-20, 7, 3, "#d8a86a"); };
+  const sack = (x, y) => { oval(x, y-7, 9, 10, "#d9c08c"); oval(x-3, y-10, 3.5, 4.5, "#f0ddb0"); oval(x, y-17, 3.5, 3, "#b99a62"); };
+  const holz = (x, y) => { for (const [r, n] of [[0,3],[1,2],[2,1]]) for (let i = 0; i < n; i++) { const a = x+i*11+r*5.5, b = y-r*9-i*3; linie("#7a4c28", 9, [a,b], [a+16,b-8]); oval(a, b, 4.5, 4.8, "#e0b478"); } };
+
+  bild("kate", () => { haus("kate", {a:64, b:56, h:34, rh:36, dach:STROH, stroh:true, fenster:[.5]}); fass(-48, 16); });
+  bild("haus", () => { haus("haus", {kamin:true}); fass(-62, 12); });
+  bild("grosshaus", () => { haus("grosshaus", {a:94, b:74, h:74, rh:44, hoch:true, kamin:true, fenster:[.2,.5,.8]}); });
+  bild("lager", () => { haus("lager", {dach:BRAUN, tor:true, fenster:[.5], h:42}); fass(-66, 8); fass(-52, 20); sack(-32, 30); holz(30, 30); });
+  bild("latrine", () => { haus("latrine", {a:32, b:30, h:40, rh:22, dach:BRAUN, fenster:[]}); });
+  bild("stall", () => { haus("stall", {dach:STROH, stroh:true, tor:true, h:38, fenster:[.3,.7]}); for (let i = 0; i < 6; i++) { const x = 8 + i*13, y = 40 - i*6.5; linie("#8a5c34", 4, [x,y], [x,y-15]); } linie("#a5754a", 3, [8,30], [73,-2]); linie("#a5754a", 3, [8,37], [73,5]); oval(-60, 16, 16, 10, "#e0c060"); });
+  bild("baeckerei", () => { haus("baeckerei", {dach:ZIEGEL, kamin:true, fenster:[.3,.72]}); form("#9a877b", () => g.roundRect(-72, -8, 30, 28, 14)); form("#2a1c10", () => g.roundRect(-65, 2, 16, 16, 8)); oval(-57, 13, 5, 5, "#ff8a1f"); oval(30, 24, 8, 5, "#c8863a"); oval(46, 16, 8, 5, "#c8863a"); });
+  bild("fischerhuette", () => { haus("fischerhuette", {a:70, b:58, h:36, rh:34, dach:BLAU, fenster:[.5]}); linie("#7a5533", 2.6, [-58,18], [-44,-50]); linie("#cccccc", 1, [-44,-50], [-72,-6]); for (const [x,y] of [[36,24],[52,16]]) { oval(x, y, 9, 4, "#7fa8c4", -.4); poly("#7fa8c4", [x-13,y], [x-7,y+2], [x-12,y+8]); } fass(-44, 28); });
+  bild("jagdhuette", () => { const p = haus("jagdhuette", {a:74, b:62, h:38, rh:40, dach:BRAUN, fenster:[.5]}); const [x, y] = p.links(.5, 1.25); oval(x, y, 8, 6, "#e8dcc0"); for (const s of [-1,1]) linie("#e8dcc0", 2.4, [x+s*5,y-4], [x+s*17,y-12], [x+s*14,y-22]); linie("#6b4424", 3, [42,24], [42,-6]); linie("#6b4424", 3, [68,11], [68,-19]); linie("#6b4424", 3, [42,-6], [68,-19]); poly("#b77c45", [46,-8], [64,-17], [62,10], [50,14]); });
+  bild("werkbank", () => {
+    for (const [x, y] of [[-52,-4],[8,-34],[58,-8]]) linie("#6b4424", 6, [x,y], [x,y-52]);
+    poly("#c08a50", [-40,-6], [6,-28], [34,-14], [-12,8]); for (const [x,y] of [[-36,-4],[-12,8],[30,-12]]) linie("#6b4424", 4, [x,y], [x,y+16]);
+    linie("#7a5533", 3.5, [-16,-12], [-2,-26]); linie("#b9bec4", 8, [-6,-30], [4,-20]); linie("#d5d9dd", 2.6, [6,-12], [22,-20]); holz(-40, 30);
+    poly("#6d7278", [34,8], [62,8], [55,15], [52,15], [52,24], [58,29], [38,29], [44,24], [44,15]);
+    poly(BRAUN[0], [-70,-50], [-2,-18], [-2,-28]); poly(BRAUN[0], [-70,-52], [8,-98], [78,-60], [0,-14]); for (let i = 1; i < 6; i++) linie("#00000044", 2, misch2([-70,-52],[8,-98],i/6), misch2([0,-14],[78,-60],i/6)); linie(BRAUN[1], 5, [-70,-52], [0,-14], [78,-60], [8,-98], [-70,-52]);
+  });
+  bild("wachhaus", () => {
+    const s = 30, h = 96, L = [-s,2], S0 = [0,17], R = [s,2];
+    wand(flaeche(L,S0,h), true, [0,.33,.66,1]); wand(flaeche(S0,R,h), false, [0,.33,.66,1]);
+    tuer(flaeche(L,S0,h), .5, .42, .3); const q = flaeche(S0,R,h); fenster(q, .5, .48); FENSTER.wachhaus = [q(.5,.55)];
+    const t0 = [0,-h+2], sp = [0,-h-66];
+    poly(BLAU[1], [-44,-h-14], [0,-h+10], sp); poly(BLAU[0], [0,-h+10], [44,-h-14], sp);
+    for (let i = 1; i < 6; i++) linie("#00000044", 2, misch2([-44,-h-14], sp, i/6), misch2([0,-h+10], sp, i/6), misch2([44,-h-14], sp, i/6));
+    linie("#3b2515", 3, sp, [0,-h-92]); poly("#d9452e", [0,-h-92], [28,-h-85], [0,-h-77]);
+    oval(-15, -20, 9, 11, "#b03a2a"); oval(-15, -20, 3.5, 3.5, "#e8c35a");
+  });
+  bild("muehle", () => {
+    const L = [-44,0], S0 = [0,22], R = [44,0];
+    poly("#cdb98e", L, S0, [0,-92], [-28,-104]); poly("#efe0bd", S0, R, [28,-104], [0,-92]);
+    for (const [a, b] of [[L,[-28,-104]],[S0,[0,-92]],[R,[28,-104]]]) linie("#5a3b24", 4, a, b);
+    linie("#5a3b24", 3.5, [-37,-46], [0,-28], [37,-46]); linie("#5a3b24", 3, [-44,0], [-14,-38]); linie("#5a3b24", 3, [44,0], [14,-38]);
+    const q = flaeche(L, S0, 50); tuer(q, .5, .34, .7);
+    poly(ZIEGEL[1], [-36,-100], [0,-84], [0,-140]); poly(ZIEGEL[0], [0,-84], [36,-100], [0,-140]);
+    for (let i = 1; i < 5; i++) linie("#00000044", 2, misch2([-36,-100],[0,-140],i/5), misch2([0,-84],[0,-140],i/5), misch2([36,-100],[0,-140],i/5));
+    sack(34, 22); sack(48, 14);
+  });
+}

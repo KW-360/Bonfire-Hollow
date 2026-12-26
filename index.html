@@ -21,6 +21,8 @@ button.an{background:#a4521c;border-color:#ffb25c}
 #ziel{top:calc(max(10px,env(safe-area-inset-top)) + 56px);left:50%;transform:translateX(-50%);padding:6px 14px;font-size:14px;text-align:center;width:max-content;max-width:92vw}
 #unten{left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;padding:10px 12px;width:max-content;max-width:96vw}
 .gruppe{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+#bauten{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;max-width:calc(96vw - 26px);-webkit-overflow-scrolling:touch}
+#bauten button{flex:none;white-space:nowrap}
 .beruf{display:flex;align-items:center;gap:6px}
 .beruf b{min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
 .bau small{display:block;font-size:12px;opacity:.8}
@@ -83,6 +85,7 @@ dialog .gruppe{margin-top:16px}
   <p>Teile mit <b>+</b> und <b>−</b> die Arbeit ein. Wer frei ist, baut an deinen Baustellen.</p>
   <p>Rohstoffe gehen zur Neige. Breite dich mit <b>Leuchtfeuern</b> aus: am Rand bauen, ein freier Bewohner trägt die Flamme hin.</p>
   <p>Nachts kommen Schatten. <b>Wachen</b> vertreiben sie.</p>
+  <p>Wer Verschiedenes isst, arbeitet schneller. Tippe oben auf 🍓, um die Sorten zu sehen. Tiere jagen oder schlachten: Bewohner wählen, Tier antippen.</p>
   <p>Niemand läuft durch Häuser oder Bäume. Wo viel gelaufen wird, entstehen Pfade, und gebaute Wege machen schneller.</p>
   <p>Tippe auf ein Gebäude, um hineinzuschauen. Häuser kannst du dort ausbauen.</p>
   <p>Alle essen, trinken und schlafen von selbst. Tippe jemanden an und dann ein Ziel, um selbst Befehle zu geben.</p>
@@ -94,6 +97,8 @@ dialog .gruppe{margin-top:16px}
 <script src="js/grafik.js"></script>
 <script src="js/gebaeude.js"></script>
 <script src="js/nacht.js"></script>
+<script src="js/tiere.js"></script>
+<script src="js/bauten.js"></script>
 <script src="js/bedienung.js"></script>
 </body>
 </html>

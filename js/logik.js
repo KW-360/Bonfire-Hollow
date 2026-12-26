@@ -1,21 +1,26 @@
 "use strict";
-const N = 81, MITTE = 40, KEY = "bonfire-hollow-v4";
+const N = 161, MITTE = 80, KEY = "bonfire-hollow-v5";
 const NAMEN = ["Ada","Bruno","Cleo","Dario","Elin","Falk","Greta","Hugo","Ilka","Jonte","Kira","Lasse","Mila","Nils","Oda","Piet","Runa","Sven","Tilda","Ulf","Vera","Wim","Yara","Zeno"];
 const BERUFE = {holz:{name:"Holz",bild:"🪵",ziel:"baum"}, essen:{name:"Essen",bild:"🍓",ziel:"busch"}, stein:{name:"Stein",bild:"🪨",ziel:"fels"}, wache:{name:"Wache",bild:"🛡️",ziel:null}};
 BERUFE.gold = {name:"Gold",bild:"🪙",ziel:"gold"};
-const VORRAT = {baum:40, fels:150, gold:200, busch:60, beet:120, reisig:5};
+const VORRAT = {baum:40, fels:150, gold:200, busch:60, beet:120, reisig:5, apfel:30, fischerhuette:1e9};
 const TRAGEN = {holz:5, essen:5, stein:5, gold:4};
-const NAME_VON = {baum:"Der Wald", busch:"Die Beeren", fels:"Der Stein", gold:"Das Gold"};
-const ART_VON = {baum:"holz", reisig:"holz", busch:"essen", beet:"essen", fels:"stein", gold:"gold"};
+const NAME_VON = {apfel:"Die Äpfel", baum:"Der Wald", busch:"Die Beeren", fels:"Der Stein", gold:"Das Gold"};
+const ART_VON = {baum:"holz", reisig:"holz", busch:"essen", beet:"essen", fels:"stein", gold:"gold", apfel:"essen", fischerhuette:"essen"};
 const BAUTEN = {
-  huette:{name:"Haus",bild:"🛖",holz:10,stein:0,dauer:8,g:2,hilfe:"Zelt, 1 Bett"},
+  huette:{name:"Haus",bild:"🛖",holz:10,stein:0,dauer:8,g:2,hilfe:"Kate, 1 Bett"},
   lager:{name:"Lager",bild:"📦",holz:30,stein:10,dauer:18,g:2,hilfe:"mehr Vorrat"},
   latrine:{name:"Latrine",bild:"🚽",holz:12,stein:2,dauer:8,g:1,hilfe:"spart Wege"},
   werkbank:{name:"Werkbank",bild:"🔨",holz:30,stein:15,dauer:20,g:2,hilfe:"sammeln schneller",gold:10},
   wachhaus:{name:"Wachhaus",bild:"🛡️",holz:35,stein:30,dauer:24,g:2,hilfe:"2 Wachen",gold:10},
   leuchtfeuer:{name:"Leuchtfeuer",bild:"🔥",holz:30,stein:20,dauer:16,g:1,hilfe:"neues Land"},
   brunnen:{name:"Brunnen",bild:"💧",holz:10,stein:15,dauer:16,g:1,hilfe:"Trinken"},
-  beet:{name:"Beet",bild:"🌱",holz:15,stein:0,dauer:8,g:1,hilfe:"Essen wächst"},
+  beet:{name:"Weizenfeld",bild:"🌾",holz:15,stein:0,dauer:8,g:1,hilfe:"säen & ernten"},
+  stall:{name:"Stall",bild:"🐄",holz:40,stein:5,dauer:18,g:2,hilfe:"Hühner, Schafe, Kühe"},
+  muehle:{name:"Mühle",bild:"🌬️",holz:35,stein:20,dauer:20,g:2,hilfe:"Mehl für Brot"},
+  baeckerei:{name:"Bäckerei",bild:"🍞",holz:30,stein:20,dauer:18,g:2,hilfe:"Brot aus Weizen"},
+  fischerhuette:{name:"Fischerhütte",bild:"🎣",holz:25,stein:5,dauer:14,g:2,hilfe:"am Wasser"},
+  jagdhuette:{name:"Jagdhütte",bild:"🏹",holz:30,stein:10,dauer:16,g:2,hilfe:"Jäger jagen selbst"},
   weg:{name:"Weg",bild:"🟫",holz:0,stein:1,dauer:1.5,g:1,hilfe:"schneller"},
 };
 const FEUER = [null, {r:8}, {r:11,holz:60,stein:25}, {r:14,holz:120,stein:70,gold:20}, {r:17,holz:220,stein:150,gold:60}];
@@ -30,31 +35,40 @@ const felder = (x, y, g) => { const a = []; for (let j = 0; j < g; j++) for (let
 const dingBei = (x, y) => FELD.get(nr(x, y));
 const mitte = d => { const o = (groesseVon(d) - 1) / 2; return [d.x + o, d.y + o]; };
 function trage(d) { for (const [x, y] of felder(d.x, d.y, groesseVon(d))) FELD.set(nr(x, y), d); }
-function lege(d) { S.dinge.push(d); trage(d); }
-function nimm(d) { S.dinge.splice(S.dinge.indexOf(d), 1); for (const [x, y] of felder(d.x, d.y, groesseVon(d))) FELD.delete(nr(x, y)); }
-function ordne() { FELD.clear(); for (const d of S.dinge) trage(d); LEUCHTEN = S.dinge.filter(d => d.art === "leuchtfeuer" && d.an); }
+function lege(d) { offenesLand = null; S.dinge.push(d); trage(d); }
+function nimm(d) { offenesLand = null; S.dinge.splice(S.dinge.indexOf(d), 1); for (const [x, y] of felder(d.x, d.y, groesseVon(d))) FELD.delete(nr(x, y)); }
+function ordne() { offenesLand = null; FELD.clear(); for (const d of S.dinge) trage(d); LEUCHTEN = S.dinge.filter(d => d.art === "leuchtfeuer" && d.an); }
 const effekt = e => { if (effekte.length < 160) effekte.push({...e, t0:uhr}); };
 
 function zufall(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 
 function neuesSpiel() {
   const z = zufall(1 + Math.floor(Math.random() * 1e9));
-  S = {holz:30, essen:40, stein:10, gold:0, xp:0, glut:80, stufe:1, dinge:[], leute:[], pfad:{}, zuzug:0, zeit:0, ausbau:null, saat:Math.floor(z()*1e9) + 1};
+  S = {tiere:[], tierNr:0, sorten:{}, ernte:{}, wolle:0, holz:30, essen:40, stein:10, gold:0, xp:0, glut:80, stufe:1, dinge:[], leute:[], pfad:{}, zuzug:0, zeit:0, ausbau:null, saat:Math.floor(z()*1e9) + 1};
   FELD.clear(); LEUCHTEN = []; gewaehlt = null; gewaehlte = []; effekte = [];
   const setze = (art, x, y) => { if (x >= 1 && y >= 1 && x < N - 1 && y < N - 1 && Math.hypot(x - MITTE, y - MITTE) > 3 && !dingBei(x, y)) lege({art, x, y, ruhe:0, menge:VORRAT[art]}); };
   [[-3,2],[-4,2],[-3,3],[-4,3]].forEach(([x,y]) => setze("wasser", MITTE+x, MITTE+y));
   const gruppe = (art, mx, my, n, r) => { for (let i = 0, k = 0; k < n && i < n * 8; i++) { const w = z() * 6.283, d = Math.sqrt(z()) * r, x = Math.round(mx + Math.cos(w) * d), y = Math.round(my + Math.sin(w) * d); if (!dingBei(x, y)) { setze(art, x, y); if (dingBei(x, y)) k++; } } };
   // Startgebiet: genug für den Anfang, mehr erst weiter draußen.
-  gruppe("baum", MITTE - 5, MITTE - 3, 18, 2.8); gruppe("busch", MITTE + 5, MITTE - 2, 6, 2);
+  gruppe("baum", MITTE - 5, MITTE - 3, 18, 2.8); gruppe("busch", MITTE + 5, MITTE - 2, 6, 2); gruppe("apfel", MITTE + 1, MITTE - 6, 3, 1.5);
   gruppe("fels", MITTE + 1, MITTE + 6, 4, 1.5); gruppe("gold", MITTE + 5, MITTE + 4, 2, 1.2);
   const plaetze = [];
-  const verteile = (art, anzahl, n, r, von, bis) => { for (let i = 0, k = 0; k < anzahl && i < 400; i++) {
+  const ort = (von, bis, abstand) => { for (let i = 0; i < 200; i++) {
     const w = z() * 6.283, d = von + z() * (bis - von), x = MITTE + Math.cos(w) * d, y = MITTE + Math.sin(w) * d;
-    if (x < 4 || y < 4 || x > N - 5 || y > N - 5 || plaetze.some(([a, b]) => Math.hypot(a - x, b - y) < 8)) continue;
-    plaetze.push([x, y]); gruppe(art, x, y, n + Math.floor(z() * n * .5), r); k++; } };
+    if (x < 5 || y < 5 || x > N - 6 || y > N - 6 || plaetze.some(([a, b]) => Math.hypot(a - x, b - y) < abstand)) continue;
+    plaetze.push([x, y]); return [x, y];
+  } return null; };
+  const verteile = (art, anzahl, n, r, von, bis) => { for (let k = 0; k < anzahl; k++) { const p = ort(von, bis, 8); if (p) gruppe(art, p[0], p[1], n + Math.floor(z() * n * .5), r); } };
+  const herde = (art, anzahl, n, von, bis) => { for (let k = 0; k < anzahl; k++) { const p = ort(von, bis, 6); if (p) for (let i = 0; i < n; i++) neuesTier(art, p[0] + z() * 3 - 1.5, p[1] + z() * 3 - 1.5, false); } };
   verteile("baum", 2, 22, 4, 11, 16); verteile("fels", 1, 5, 2, 12, 16); verteile("busch", 1, 5, 2, 10, 15);
-  verteile("baum", 14, 22, 4.5, 17, 38); verteile("fels", 6, 6, 2.5, 16, 38); verteile("gold", 5, 4, 2, 17, 38); verteile("busch", 6, 5, 2.5, 16, 36);
-  gruppe("baum", MITTE, MITTE, 25, 34); gruppe("reisig", MITTE, MITTE, 4, 5.5);
+  herde("hirsch", 1, 3, 11, 15); herde("schaf", 1, 3, 10, 15);
+  verteile("baum", 16, 22, 4.5, 17, 38); verteile("fels", 6, 6, 2.5, 16, 38); verteile("gold", 5, 4, 2, 17, 38); verteile("busch", 6, 5, 2.5, 16, 36); verteile("apfel", 4, 5, 2.5, 14, 36);
+  herde("hirsch", 3, 4, 17, 38); herde("schwein", 3, 3, 18, 38); herde("kuh", 2, 3, 18, 36);
+  // Die weite Welt
+  verteile("baum", 34, 30, 6, 40, 76); verteile("fels", 14, 8, 3, 40, 76); verteile("gold", 12, 6, 2.5, 40, 76); verteile("busch", 10, 6, 3, 38, 72); verteile("apfel", 9, 6, 3, 38, 72);
+  herde("hirsch", 8, 4, 40, 74); herde("schwein", 6, 3, 40, 74); herde("kuh", 4, 3, 40, 70); herde("schaf", 4, 4, 38, 70);
+  for (let k = 0; k < 7; k++) { const p = ort(25, 72, 9); if (p) gruppe("wasser", p[0], p[1], 9, 2.2); }
+  gruppe("baum", MITTE, MITTE, 25, 34); gruppe("baum", MITTE, MITTE, 220, 78); gruppe("reisig", MITTE, MITTE, 4, 5.5);
   for (let i = 0; i < 3; i++) neuerBewohner(MITTE + (i - 1), MITTE + 1.3, ["holz","essen",null][i]);
 }
 
@@ -69,8 +83,8 @@ function neuerBewohner(x, y, beruf = null) {
 const reicht = k => S.holz >= (k.holz || 0) && S.stein >= (k.stein || 0) && S.gold >= (k.gold || 0);
 const zahle = k => { S.holz -= k.holz || 0; S.stein -= k.stein || 0; S.gold -= k.gold || 0; };
 // Häuser: 1 = Zelt, 2 = Hütte, 3 = Steinhaus
-const HAUS = [null, {name:"Zelt", bild:"zelt", betten:1}, {name:"Hütte", bild:"huette", betten:2, holz:20, stein:5, dauer:14}, {name:"Steinhaus", bild:"steinhaus", betten:4, holz:40, stein:40, gold:10, dauer:30}];
-const GEBAEUDE = ["huette","brunnen","lager","latrine","werkbank","wachhaus","leuchtfeuer"];
+const HAUS = [null, {name:"Kate", bild:"kate", betten:1}, {name:"Haus", bild:"haus", betten:2, holz:20, stein:5, dauer:14}, {name:"Großes Haus", bild:"grosshaus", betten:4, holz:40, stein:40, gold:10, dauer:30}];
+const GEBAEUDE = ["stall","muehle","baeckerei","fischerhuette","jagdhuette","huette","brunnen","lager","latrine","werkbank","wachhaus","leuchtfeuer"];
 const anzahl = art => S.dinge.filter(d => d.art === art).length;
 const wachPlaetze = () => 2 * anzahl("wachhaus");
 const betten = () => 4 + S.dinge.reduce((n, d) => n + (d.art === "huette" ? HAUS[d.stufe].betten : 0), 0);
@@ -93,7 +107,7 @@ const belegt = (x, y) => (x === MITTE && y === MITTE) || !!dingBei(x, y);
 const istErntbar = d => !!d && !!ART_VON[d.art] && d.ruhe <= 0 && d.menge > 0;
 
 /* ---------- Wege finden ---------- */
-const sperrt = d => !!d && (d.art === "fels" || d.art === "wasser" || GEBAEUDE.includes(d.art) || d.art === "bau" && GEBAEUDE.includes(d.was) || d.art === "baum" || d.art === "gold");
+const sperrt = d => !!d && (d.art === "fels" || d.art === "wasser" || GEBAEUDE.includes(d.art) || d.art === "bau" && GEBAEUDE.includes(d.was) || d.art === "baum" || d.art === "gold" || d.art === "apfel");
 const begehbar = (x, y) => x >= -1 && y >= -1 && x <= N && y <= N && !(x === MITTE && y === MITTE) && !sperrt(dingBei(x, y));
 const NACHBARN = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 const schritte = (x, y) => NACHBARN.filter(([a, b]) => begehbar(x + a, y + b) && (!a || !b || begehbar(x + a, y) && begehbar(x, y + b)));
@@ -108,7 +122,7 @@ function raus(h) {
 }
 function suche(sx, sy, ziel, zx, zy) {
   const offen = [{x:sx, y:sy, g:0, f:0, vor:null}], bester = new Map([[nr(sx, sy), 0]]);
-  for (let n = 0; offen.length && n < 7000; n++) {
+  for (let n = 0; offen.length && n < 14000; n++) {
     const a = raus(offen);
     if (ziel(a.x, a.y)) { const weg = []; for (let p = a; p.vor; p = p.vor) weg.unshift([p.x, p.y]); return weg; }
     for (const [dx, dy] of schritte(a.x, a.y)) {
@@ -121,11 +135,27 @@ function suche(sx, sy, ziel, zx, zy) {
 }
 
 // Weg bis neben (oder auf) ein Ziel der Größe g. at = gewünschter Standpunkt am Ende.
+// Vom Lager aus erreichbare Kacheln: erspart teure Suchen nach Unerreichbarem (z. B. Bäume mitten im Wald).
+let offenesLand = null;
+const feldNr = (x, y) => (x + 1) * (N + 2) + y + 1;
+function erreichbarVomLager() {
+  if (offenesLand) return offenesLand;
+  const o = new Uint8Array((N + 2) * (N + 2)), rand = [MITTE, MITTE + 1];
+  o[feldNr(MITTE, MITTE + 1)] = 1;
+  while (rand.length) { const y = rand.pop(), x = rand.pop(); for (const [a, b] of NACHBARN) { const u = x + a, v = y + b; if (u < -1 || v < -1 || u > N || v > N || o[feldNr(u, v)] || !begehbar(u, v) || a && b && !(begehbar(u, y) && begehbar(x, v))) continue; o[feldNr(u, v)] = 1; rand.push(u, v); } }
+  return offenesLand = o;
+}
 function wegNach(l, x, y, g, at) {
   const sx = Math.round(l.x), sy = Math.round(l.y);
   const drauf = g === 1 && begehbar(x, y);
   const ziel = drauf ? (a, b) => a === x && b === y
     : (a, b) => a >= x - 1 && a <= x + g && b >= y - 1 && b <= y + g && !(a >= x && a < x + g && b >= y && b < y + g) && !((a < x || a >= x + g) && (b < y || b >= y + g));
+  const offen = erreichbarVomLager();
+  if (offen[feldNr(sx, sy)]) {
+    let geht = false;
+    for (let a = x - 1; a <= x + g && !geht; a++) for (let b = y - 1; b <= y + g && !geht; b++) geht = ziel(a, b) && !!offen[feldNr(a, b)];
+    if (!geht) return null;
+  }
   const weg = suche(sx, sy, ziel, x + (g - 1) / 2, y + (g - 1) / 2);
   if (!weg) return null;
   const [ex, ey] = weg.length ? weg[weg.length - 1] : [sx, sy];
@@ -154,7 +184,7 @@ const auftrag = (art, x, y, befehl = false) => ({art, x, y, zeit:0, befehl});
 
 // Nächstes passendes Ding, das man auch wirklich erreichen kann.
 function naechstes(l, passt, art) {
-  const liste = S.dinge.filter(passt).sort((a, b) => weit(l, a.x, a.y) - weit(l, b.x, b.y)).slice(0, 5);
+  const liste = S.dinge.filter(passt).sort((a, b) => weit(l, a.x, a.y) - weit(l, b.x, b.y)).slice(0, 40);
   for (const d of liste) { const weg = wegNach(l, d.x, d.y, groesseVon(d)); if (weg) return {...auftrag(art, d.x, d.y), weg}; }
   return null;
 }
@@ -191,19 +221,20 @@ function plane(l) {
   if (l.beruf) return sammelZiel(l);
   return naechstes(l, d => d.art === "bau" && (imLicht(d.x, d.y) || d.was === "leuchtfeuer") && andereBei(l, "bauen", d.x, d.y) < 2, "bauen")
     || (S.ausbau && andereBei(l, "bauen", MITTE, MITTE) < 3 ? auftrag("bauen", MITTE, MITTE) : null)
-    || naechstes(l, d => d.art === "werkbank" && andereBei(l, "werkeln", d.x, d.y) < 2, "werkeln");
+    || naechstes(l, d => ["werkbank","muehle","baeckerei","stall"].includes(d.art) && andereBei(l, "werkeln", d.x, d.y) < 2, "werkeln");
 }
 
 // Am gemerkten Ort weiterarbeiten; ist er leer, das Nächstgelegene daneben.
 function sammelZiel(l) {
   const art = BERUFE[l.beruf].ziel;
-  const passt = d => (d.art === art || art === "busch" && d.art === "beet" || art === "baum" && d.art === "reisig") && istErntbar(d) && imLicht(d.x, d.y) && andereBei(l, "sammeln", d.x, d.y) < (d.art === "baum" || d.art === "reisig" || d.art === "beet" ? 1 : 3);
+  if (art === "busch") { const j = jagdZiel(l); if (j) return j; }
+  const passt = d => (d.art === art || art === "busch" && (d.art === "beet" || d.art === "apfel" || d.art === "fischerhuette") || art === "baum" && d.art === "reisig") && istErntbar(d) && imLicht(d.x, d.y) && andereBei(l, "sammeln", d.x, d.y) < (["baum","reisig","beet","apfel"].includes(d.art) ? 1 : 3);
   const o = l.ort;
   if (o) {
     const d = dingBei(o[0], o[1]);
-    if (d && passt(d)) { const weg = wegNach(l, d.x, d.y, 1); if (weg) return {...auftrag("sammeln", d.x, d.y), weg}; }
+    if (d && passt(d)) { const weg = wegNach(l, d.x, d.y, groesseVon(d)); if (weg) return {...auftrag("sammeln", d.x, d.y), weg}; }
     const nah = S.dinge.filter(d => passt(d) && Math.hypot(d.x - o[0], d.y - o[1]) < 8).sort((a, b) => Math.hypot(a.x - o[0], a.y - o[1]) - Math.hypot(b.x - o[0], b.y - o[1]))[0];
-    if (nah) { const weg = wegNach(l, nah.x, nah.y, 1); if (weg) { l.ort = [nah.x, nah.y]; return {...auftrag("sammeln", nah.x, nah.y), weg}; } }
+    if (nah) { const weg = wegNach(l, nah.x, nah.y, groesseVon(nah)); if (weg) { l.ort = [nah.x, nah.y]; return {...auftrag("sammeln", nah.x, nah.y), weg}; } }
   }
   const a = naechstes(l, passt, "sammeln");
   if (a) { if (o) melde(`${l.name}: ${NAME_VON[art]} dort ist abgebaut.`); l.ort = [a.x, a.y]; }
@@ -244,7 +275,8 @@ function fertig(b) {
     else {
       b.art = b.was; b.ruhe = b.was === "beet" ? RUHE.beet : 0; delete b.was; delete b.fort; delete b.material;
       if (b.art === "huette") b.stufe ||= 1;
-      if (b.art === "beet") b.menge = VORRAT.beet;
+      if (b.art === "beet" || b.art === "fischerhuette") b.menge = VORRAT[b.art];
+      if (b.art === "stall") fuelleStall(b);
       if (b.art === "leuchtfeuer") b.an = false;
       melde((b.art === "huette" ? HAUS[b.stufe].name : BAUTEN[b.art].name) + " ist fertig.");
     }
@@ -263,14 +295,14 @@ function lebe(l, i, dt) {
 
   const t0 = l.tun;
   if (l.schreck > 0) { l.schreck -= dt; return; }          // vor Schreck erstarrt
-  if (t0 && nachtWert() > .6 && l.beruf !== "wache" && ["sammeln","anzuenden","bauen","werkeln"].includes(t0.art) && !t0.befehl) { l.tun = null; }
+  if (t0 && nachtWert() > .6 && l.beruf !== "wache" && ["sammeln","anzuenden","bauen","werkeln","jagen"].includes(t0.art) && !t0.befehl) { l.tun = null; }
   if (t0 && nachtWert() < .3 && t0.art === "nacht") l.tun = null;
   if (t0 && !["trinken","essen","schlafen","klo"].includes(t0.art) && ((l.durst < 8 && !t0.durstig) || (l.hunger < 8 && S.essen >= 3) || l.wach < 4)) {
     if (l.durst < 8 && !S.dinge.some(trinkbar)) t0.durstig = true; else l.tun = null;
   }
   if (!l.tun && l.pause <= 0) { l.tun = plane(l); if (!l.tun) l.pause = 1; }
 
-  let tempo = l.hunger <= 0 || l.durst <= 0 || l.wach <= 0 ? .9 : 1.7;
+  let tempo = l.hunger <= 0 || l.durst <= 0 || l.wach <= 0 ? .9 : 1.7 * vielfaltBonus();
   if (l.angst > 0) { l.angst -= dt; tempo = 2.6; }
   if (l.beruf === "wache" && nachtWert() > .5 && l.fackel > 0) l.fackel -= dt * 1.6;
   if (l.beruf === "wache" && wacheKampf(l, dt, tempo)) return;
@@ -304,24 +336,30 @@ function lebe(l, i, dt) {
       a.da = a.haus = true;
       if ((a.zeit += dt) < 1.5) return;
     } else if (unterwegs(zumFeuer())) return;
-    const menge = l.menge || TRAGEN[l.last];
-    S[l.last] += menge;
+    let menge = l.menge || TRAGEN[l.last];
+    if (l.last === "essen") {
+      let sorte = l.sorte || "Beeren";
+      if (sorte === "Weizen" && anzahl("muehle") && anzahl("baeckerei")) { sorte = "Brot"; menge += 3; }
+      liefere(sorte, menge); l.sorte = null;
+    } else S[l.last] += menge;
     effekt({art:"text", x:l.x, y:l.y, text:`+${menge} ${BERUFE[l.last].bild}`}); l.last = null; weg();
     return;
   }
   if (a.art === "sammeln") {
     const d = dingBei(a.x, a.y);
     if (!istErntbar(d) || !imLicht(a.x, a.y)) return weg();
-    if (unterwegs(reise(l, a, dt, tempo, a.x, a.y, 1))) return;
+    if (unterwegs(reise(l, a, dt, tempo, a.x, a.y, groesseVon(d)))) return;
     a.da = true;
     if (d.art === "reisig") { l.last = "holz"; l.menge = d.menge; nimm(d); return weg(); }
     const vorher = Math.floor(a.zeit / .8); a.zeit += eile;
     if (Math.floor(a.zeit / .8) > vorher) { d.stoss = uhr; effekt({art:"splitter", x:a.x, y:a.y, was:d.art}); }
-    if (a.zeit >= (anzahl("werkbank") ? 2.3 : 3.2)) {
+    if (a.zeit >= (anzahl("werkbank") ? 2.3 : 3.2) * (d.art === "fischerhuette" ? 1.8 : 1)) {
+      l.sorte = {busch:"Beeren", beet:"Weizen", apfel:"Äpfel", fischerhuette:"Fisch"}[d.art];
       l.last = ART_VON[d.art]; l.menge = Math.min(TRAGEN[l.last], d.menge); d.menge -= l.menge;
       if (d.menge <= 0) {
         if (d.art === "baum") { effekt({art:"fall", x:a.x, y:a.y, seite:l.x + -l.y > a.x - a.y ? -1 : 1}); d.art = "stumpf"; d.ruhe = 60; }
         else if (d.art === "beet") neuSaeen(d);
+        else if (d.art === "apfel") { d.menge = VORRAT.apfel; d.ruhe = 150; }     // trägt bald wieder
         else { effekt({art:"staub", x:a.x, y:a.y, g:1}); nimm(d); }
       }
       weg();
@@ -334,6 +372,7 @@ function lebe(l, i, dt) {
     if (a.zeit >= 2.4) { l.durst = 100; weg(); }
     return;
   }
+  if (a.art === "jagen") return jage(l, a, dt, tempo, weg);
   if (a.art === "anzuenden") {
     const d = dingBei(a.x, a.y);
     if (d?.art !== "leuchtfeuer" || d.an) return weg();
@@ -353,7 +392,7 @@ function lebe(l, i, dt) {
     return;
   }
   if (a.art === "werkeln") {
-    if (dingBei(a.x, a.y)?.art !== "werkbank" || S.ausbau || S.dinge.some(d => d.art === "bau")) return weg();
+    if (!["werkbank","muehle","baeckerei","stall"].includes(dingBei(a.x, a.y)?.art) || S.ausbau || S.dinge.some(d => d.art === "bau")) return weg();
     if (unterwegs(reise(l, a, dt, tempo, a.x, a.y, 2))) return;
     a.da = a.haus = true;
     if ((a.zeit += dt) >= 15) weg();
@@ -410,7 +449,7 @@ function schritt(dt) {
       if (!belegt(x, y) && !gebauterWeg(x, y)) { lege({art:"reisig", x, y, ruhe:0, menge:VORRAT.reisig}); break; }
     }
   }
-  nachtSchritt(dt);
+  nachtSchritt(dt); tierSchritt(dt);
   if ((verblasst += dt) > 25) { verblasst = 0; for (const k in S.pfad) if (S.pfad[k] > 0 && --S.pfad[k] <= 0) delete S.pfad[k]; }
   S.leute.forEach((l, i) => lebe(l, i, dt));
 

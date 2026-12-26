@@ -131,7 +131,7 @@ function stueck(sx, sy) {
   }
   g = g0; s = {c, x0, y0};
   stuecke.set(key, s);
-  if (stuecke.size > 48) stuecke.delete(stuecke.keys().next().value);
+  if (stuecke.size > 56) stuecke.delete(stuecke.keys().next().value);
   return s;
 }
 function maleBoden() {
@@ -206,6 +206,11 @@ function maleDing(d, u, v) {
     schatten(u + b.dx, v + b.dy, 34, 14); maleBaum(d, u, v);
   } else if (d.art === "stumpf") { const b = baumBild(d); setze("stumpf", u + b.dx, v + b.dy); }
   else if (d.art === "reisig") setze("reisig", u, v);
+  else if (d.art === "apfel") {
+    schatten(u, v, 30, 12); g.save(); g.translate(u, v); g.rotate(Math.sin(t * 1.3 + d.x * 2 + d.y) * .012); g.globalAlpha = verdeckt(u, v) ? .45 : 1;
+    setze("laubbaum2", 0, 0, .72); if (d.ruhe <= 0) for (const [x, y] of [[-20,-52],[14,-62],[-4,-74],[22,-40],[-16,-36],[2,-48],[8,-84]]) { oval(x, y, 4, 4, "#e2473c"); oval(x - 1.2, y - 1.2, 1.3, 1.3, "#ffb3a8"); }
+    g.restore();
+  }
   else if (d.art === "leuchtfeuer") {
     schatten(u, v + 4, 24, 10); setze("leuchtfeuer", u, v);
     if (d.an) for (const [c, w, h] of [["#e8431c",15,46],["#ff8a1f",11,34],["#ffc53d",7,22]]) { const f = h * (1 + .12 * Math.sin(t * 9 + d.x + w)); form(c, () => { g.moveTo(u - w, v - 40); g.quadraticCurveTo(u - w, v - 40 - f * .6, u + Math.sin(t * 5 + w) * 4, v - 40 - f); g.quadraticCurveTo(u + w, v - 40 - f * .6, u + w, v - 40); g.quadraticCurveTo(u, v - 32, u - w, v - 40); }); }
@@ -217,10 +222,11 @@ function maleDing(d, u, v) {
     const w = d.stoss !== undefined && t - d.stoss < .4 ? Math.sin(t * 40) * 3 : Math.sin(t * 1.7 + d.x + d.y) * .8;
     schatten(u, v, 20, 8); setze(d.ruhe > 0 ? "busch_leer" : "busch", u + w, v + 4);
   } else if (d.art === "beet") { setze(d.ruhe > 0 ? "beet_leer" : "beet", u, v); }
-  else if (["huette","lager","latrine","werkbank","wachhaus"].includes(d.art)) {
+  else if (GEBAEUDE.includes(d.art) && d.art !== "brunnen" && d.art !== "leuchtfeuer") {
     const name = d.art === "huette" ? HAUS[d.stufe].bild : d.art, klein = d.art === "latrine";
-    const o = klein ? 8 : 14;
-    schatten(u, v + o + 4, klein ? 34 : 74, klein ? 13 : 28); setze(name, u, v + o);
+    const o = 0;
+    schatten(u, v + 10, klein ? 30 : 70, klein ? 12 : 30); setze(name, u, v);
+    if (name === "muehle" && !sprite(name).eigen) { for (let i = 0; i < 4; i++) { const w = t * .9 + i * 1.571; g.save(); g.translate(u + FLUEGEL[0], v + FLUEGEL[1]); g.rotate(w); linie("#5a3b24", 4, [0, 0], [58, 0]); poly("#f4ead2", [16, 2], [56, 2], [56, 16], [16, 12]); for (let k = 24; k < 56; k += 10) linie("#8a6a45", 1.2, [k, 2], [k, 14]); g.restore(); } oval(u + FLUEGEL[0], v + FLUEGEL[1], 6, 6, "#3b2515"); }
     const k = SCHORNSTEIN[name];
     if (k && !sprite(name).eigen) for (let i = 0; i < 4; i++) { const p = (t * .22 + i / 4 + d.x * .13) % 1; oval(u + k[0] + p * 26, v + o + k[1] - p * 60, 4 + p * 11, 3.5 + p * 9, `rgba(245,243,235,${.5 * (1 - p)})`); }
   } else if (d.art === "brunnen") { schatten(u, v + 4, 30, 12); setze("brunnen", u, v); }
@@ -228,7 +234,8 @@ function maleDing(d, u, v) {
 }
 
 function maleWasser() {
-  const liste = S.dinge.filter(d => d.art === "wasser");
+  const rx = W / 2 / kam.z + 120, ry = H / 2 / kam.z + 80;
+  const liste = S.dinge.filter(d => { if (d.art !== "wasser") return false; const [u, v] = iso(d.x, d.y); return Math.abs(u - kam.x) < rx && Math.abs(v - kam.y) < ry; });
   for (const [farbe, gr] of [["#c3a262", 1.22], ["#7fc4cf", 1.06], ["#4f98bf", .86]])
     for (const d of liste) { const [u, v] = iso(d.x, d.y); oval(u, v, HB * gr, HH * gr * 1.05, farbe); }
   for (const d of liste) {
@@ -444,18 +451,20 @@ function zeichne(jetzt) {
   const [fu, fv] = iso(MITTE, MITTE), R = radius() * Math.SQRT2;
   g.setLineDash([10, 12]); g.lineDashOffset = -t * 6; g.strokeStyle = `rgba(255,214,130,${.5 - .25 * nacht})`; g.lineWidth = 3;
   g.beginPath(); g.ellipse(fu, fv, R * HB, R * HH, 0, 0, 7); g.stroke(); g.setLineDash([]);
-  if (wahl) { const gr = BAUTEN[wahl].g; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (frei(x, y, wahl)) { const [u, v] = iso(x, y); poly("#ffe29a55", [u, v - HH + 6], [u + HB - 12, v], [u, v + HH - 6], [u - HB + 12, v]); } }
+  if (wahl) { const gr = BAUTEN[wahl].g, [mx, my] = welt(W / 2, H / 2).map(Math.round); for (let y = my - 20; y < my + 20; y++) for (let x = mx - 20; x < mx + 20; x++) if (frei(x, y, wahl)) { const [u, v] = iso(x, y); poly("#ffe29a55", [u, v - HH + 6], [u + HB - 12, v], [u, v + HH - 6], [u - HB + 12, v]); } }
 
   const liste = [];
-  for (const d of zierde) liste.push({k:d.x + d.y, d, x:d.x, y:d.y});
-  for (const d of S.dinge) if (d.art !== "wasser") { const [x, y] = mitte(d); liste.push({k:d.art === "beet" ? x + y - .6 : x + y, d, x, y}); }
+  const im = (x, y) => Math.abs((x - y) * HB - kam.x) < W / 2 / kam.z + 130 && Math.abs((x + y) * HH - kam.y) < H / 2 / kam.z + 200;
+  const nahe = S.dinge.filter(d => im(d.x, d.y));
+  for (const d of zierde) if (im(d.x, d.y)) liste.push({k:d.x + d.y, d, x:d.x, y:d.y});
+  for (const d of nahe) if (d.art !== "wasser") { const [x, y] = mitte(d); liste.push({k:d.art === "beet" ? x + y - .6 : x + y, d, x, y}); }
   liste.push({k:MITTE * 2, feuer:true, x:MITTE, y:MITTE});
   for (const m of MONSTER) liste.push({k:m.x + m.y, m, x:m.x, y:m.y});
-  for (const h of HUEHNER) liste.push({k:h.x + h.y, h, x:h.x, y:h.y});
+  for (const h of S.tiere) if (im(h.x, h.y)) liste.push({k:h.x + h.y, h, x:h.x, y:h.y});
   S.leute.forEach((l, i) => liste.push({k:l.x + l.y, l, i, x:l.x, y:l.y}));
   for (const e of effekte) if (e.art === "fall" && t - e.t0 < DAUER.fall) liste.push({k:e.x + e.y + .01, sturz:e, x:e.x, y:e.y});
   liste.sort((a, b) => a.k - b.k);
-  wichtig = [[fu, fv], ...S.leute.map(l => iso(l.x, l.y)), ...S.dinge.filter(d => ["beet","bau","wasser",...GEBAEUDE].includes(d.art)).map(d => iso(...mitte(d)))];
+  wichtig = [[fu, fv], ...S.leute.map(l => iso(l.x, l.y)), ...nahe.filter(d => ["beet","bau","wasser",...GEBAEUDE].includes(d.art)).map(d => iso(...mitte(d)))];
   const sx = W / 2 / kam.z + 110, sy = H / 2 / kam.z + 180;
   for (const e of liste) {
     const [u, v] = iso(e.x, e.y);
@@ -464,7 +473,7 @@ function zeichne(jetzt) {
     else if (e.d) maleDing(e.d, u, v);
     else if (e.sturz) { const p = klemm((t - e.sturz.t0) / 1.1); maleBaum({x:e.x, y:e.y}, u, v, e.sturz.seite * 1.5 * p ** 2.4, 1 - klemm((t - e.sturz.t0 - 1.1) / .5)); }
     else if (e.m) maleMonster(e.m, u, v);
-    else if (e.h) maleHuhn(e.h, u, v);
+    else if (e.h) maleTier(e.h, u, v);
     else maleMensch(e.l, e.i, u, v);
   }
   maleEffekte(); maleGetier();
@@ -481,7 +490,7 @@ function zeichne(jetzt) {
     for (const d of S.dinge) {
       if (d.art === "leuchtfeuer" && d.an) { const [a, b] = schirm(d.x, d.y); schein(a, b - 50 * kam.z, 130 * kam.z, `rgba(255,140,40,${.5 * nacht})`); }
       const name = d.art === "huette" ? HAUS[d.stufe].bild : d.art;
-      if (FENSTER[name] && !sprite(name).eigen) { const [a, b] = schirm(...mitte(d)); for (const [ox, oy] of FENSTER[name]) schein(a + ox * kam.z, b + (oy + 14) * kam.z, 24 * kam.z, `rgba(255,196,80,${.85 * nacht})`); }
+      if (FENSTER[name] && !sprite(name).eigen) { const [a, b] = schirm(...mitte(d)); for (const [ox, oy] of FENSTER[name]) schein(a + ox * kam.z, b + oy * kam.z, 24 * kam.z, `rgba(255,196,80,${.85 * nacht})`); }
     }
     for (let i = 0; i < 30; i++) {
       const [a, b] = schirm(MITTE + Math.sin(i * 12.9) * 17 + Math.sin(t * .3 + i), MITTE + Math.cos(i * 7.7) * 17 + Math.cos(t * .23 + i * 2));

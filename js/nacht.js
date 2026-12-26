@@ -1,6 +1,6 @@
 "use strict";
 /* ---------- Die Nacht: Schatten, Wachen, Angst und Unfug ---------- */
-const MONSTER = [], HUEHNER = [];
+const MONSTER = [];
 let spawnUhr = 0, raschelUhr = 0;
 const dunkel = () => nachtWert() > .6;
 const vomFeuer = (x, y) => Math.hypot(x - MITTE, y - MITTE);
@@ -13,15 +13,6 @@ function erschrecke(l, sekunden) {
 
 function nachtSchritt(dt) {
   for (const l of S.leute) if (l.spass) { l.spass.lacht -= dt; l.spass.liegt -= dt; }
-  // Hühner
-  while (HUEHNER.length < 3) HUEHNER.push({x:MITTE + 2 + HUEHNER.length * .5, y:MITTE - 2, zx:MITTE + 2, zy:MITTE - 2, warte:0, blick:1});
-  for (const h of HUEHNER) {
-    const dx = h.zx - h.x, dy = h.zy - h.y, e = Math.hypot(dx, dy), v = (h.flucht > 0 ? 2.6 : .6) * dt;
-    h.flucht -= dt;
-    if (e > v) { h.x += dx / e * v; h.y += dy / e * v; h.blick = dx - dy > 0 ? 1 : -1; }
-    else if ((h.warte -= dt) <= 0) { h.warte = 1 + Math.random() * 4; const x = h.x + (Math.random() - .5) * 2.5, y = h.y + (Math.random() - .5) * 2.5; if (begehbar(Math.round(x), Math.round(y)) && vomFeuer(x, y) > 2 && vomFeuer(x, y) < 6) { h.zx = x; h.zy = y; } }
-  }
-
   if (!dunkel()) { for (const m of MONSTER) effekt({art:"staub", x:m.x, y:m.y, g:.7}); MONSTER.length = 0; spawnUhr = 4; return; }
   if ((spawnUhr -= dt) <= 0 && MONSTER.length < Math.min(8, 2 + Math.floor(S.leute.length / 4))) {
     spawnUhr = 7 + Math.random() * 6;
@@ -84,7 +75,7 @@ function nachtTreiben(l) {
 function nachtTun(l, a, dt, tempo, zumFeuer, fertig) {
   const lachen = o => { o.spass = {lacht:2.5, liegt:o.spass?.liegt || 0}; };
   if (a.was === "streich" || a.was === "huhn") {
-    let z = a.was === "huhn" ? HUEHNER[0] : S.leute.find(o => o !== l && o.tun?.art === "nacht" && o.tun.da && o.tun.was !== "streich");
+    let z = a.was === "huhn" ? S.tiere.find(o => o.art === "huhn") : S.leute.find(o => o !== l && o.tun?.art === "nacht" && o.tun.da && o.tun.was !== "streich");
     if (!z) { a.was = "tanzen"; return; }
     const e = Math.hypot(z.x - l.x, z.y - l.y);
     if (a.getan) { if ((a.zeit += dt) > 2.8) fertig(); return; }
@@ -120,12 +111,6 @@ function maleMonster(m, u, v) {
     oval(-6, -48, 8, 5, "#3f5c2c"); oval(7, -44, 6, 4, "#4d7036");
   }
   g.restore();
-}
-function maleHuhn(h, u, v) {
-  const f = h.blick, hupf = h.flucht > 0 ? Math.abs(Math.sin(t * 16)) * 6 : 0, pick = !hupf && Math.sin(t * 3 + h.x * 7) > .7 ? 6 : 0;
-  oval(u, v + 6, 9, 3.5, "#00000033"); const y = v + 6 - hupf;
-  linie("#d9902c", 1.8, [u-2, y-4], [u-3, y]); linie("#d9902c", 1.8, [u+2, y-4], [u+3, y]); oval(u, y-9, 8, 6.5, "#fffaf0"); oval(u - 7*f, y-12, 4, 3, "#f1e8d8", .6*f);
-  const kx = u + (6 + pick*.4)*f, ky = y - 15 + pick; oval(kx, ky, 4.6, 4.6, "#fffaf0"); oval(kx, ky-5, 2, 2.6, "#e2473c"); poly("#f2a81d", [kx+4*f, ky-1], [kx+8*f, ky+.5], [kx+4*f, ky+2]); oval(kx+f, ky-1, .9, .9, "#222");
 }
 // Leuchtende Augen: die der Monster und ab und zu ein Paar im Wald.
 function maleAugen() {

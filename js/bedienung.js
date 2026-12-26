@@ -15,7 +15,7 @@ function teile(beruf, richtung) {
   if (l) l.ort = null;
   if (!l) return melde(richtung > 0 ? "Niemand ist frei. Zieh zuerst jemanden woanders ab." : "Dort arbeitet niemand.");
   l.beruf = richtung > 0 ? beruf : null;
-  if (l.tun && ["sammeln","bauen","gehen","werkeln","wachen","anzuenden","nacht","fackel"].includes(l.tun.art)) { l.tun = null; l.traegt = false; }
+  if (l.tun && ["sammeln","jagen","bauen","gehen","werkeln","wachen","anzuenden","nacht","fackel"].includes(l.tun.art)) { l.tun = null; l.traegt = false; }
   l.pause = 0;
   anzeige();
 }
@@ -48,12 +48,13 @@ const feuerKnopf = knopf("", () => {
 feuerKnopf.id = "b-feuer"; $("bauten").append(feuerKnopf);
 
 // Passt das Gebäude mit seiner Grundfläche hierhin?
-const frei = (x, y, art) => felder(x, y, BAUTEN[art].g).every(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && (art === "leuchtfeuer" ? amRand(a, b) : imLicht(a, b)) && !belegt(a, b) && !gebauterWeg(a, b) && !(BAUTEN[art].g > 1 && Math.hypot(a - MITTE, b - MITTE) < 2.2));
+const frei = (x, y, art) => felder(x, y, BAUTEN[art].g).every(([a, b]) => (art !== "fischerhuette" || S.dinge.some(d => d.art === "wasser" && Math.hypot(d.x - x, d.y - y) <= 3.6)) && a >= 0 && b >= 0 && a < N && b < N && (art === "leuchtfeuer" ? amRand(a, b) : imLicht(a, b)) && !belegt(a, b) && !gebauterWeg(a, b) && !(BAUTEN[art].g > 1 && Math.hypot(a - MITTE, b - MITTE) < 2.2));
 const kann = k => reicht(BAUTEN[k]);
 
 function baue(x, y) {
   const b = BAUTEN[wahl], stellen = felder(x, y, b.g);
   if (stellen.some(([a, c]) => !(wahl === "leuchtfeuer" ? amRand(a, c) : imLicht(a, c)))) return melde("Dort ist es zu dunkel.");
+  if (wahl === "fischerhuette" && !S.dinge.some(d => d.art === "wasser" && Math.hypot(d.x - x, d.y - y) <= 3.6)) return melde("Die Fischerhütte muss direkt ans Wasser.");
   if (!frei(x, y, wahl)) return melde(b.g > 1 ? `Dafür ist dort nicht genug Platz (${b.g}×${b.g} Felder).` : "Da ist schon etwas.");
   if (!kann(wahl)) return melde("Dafür fehlt noch Material.");
   const neu = {art:"bau", was:wahl, x, y, ruhe:0, fort:0, material:false};
@@ -80,7 +81,7 @@ function ziel() {
   return "🔥 Die Senke leuchtet. Du hast die erste Stufe geschafft!";
 }
 
-const TUN = {trinken:"trinkt", essen:"isst", schlafen:"schläft", bauen:"baut", bringen:"bringt Vorräte zum Feuer", gehen:"wartet auf deinem Posten", sammeln:"sammelt", klo:"muss mal", werkeln:"werkelt", wachen:"hält Wache", anzuenden:"trägt die Flamme", fackel:"holt eine neue Fackel", nacht:"genießt den Abend"};
+const TUN = {trinken:"trinkt", essen:"isst", schlafen:"schläft", bauen:"baut", bringen:"bringt Vorräte zum Feuer", gehen:"wartet auf deinem Posten", sammeln:"sammelt", klo:"muss mal", werkeln:"werkelt", wachen:"hält Wache", anzuenden:"trägt die Flamme", fackel:"holt eine neue Fackel", nacht:"genießt den Abend", jagen:"jagt"};
 // Antippen nimmt jemanden zur Gruppe dazu oder wieder heraus.
 function waehle(l) {
   if (!l) gewaehlte = [];
@@ -131,7 +132,7 @@ function befiehl(x, y) {
     else if (d?.art === "wasser" || d?.art === "brunnen") { a = auftrag("trinken", x, y, true); text = "geht trinken"; }
     else if (d?.art === "huette") { a = auftrag("schlafen", x, y, true); text = "geht schlafen"; }
     else if (d?.art === "latrine") { a = auftrag("klo", x, y, true); text = "geht zur Latrine"; }
-    else if (d?.art === "werkbank") { l.beruf = null; a = auftrag("werkeln", x, y, true); text = "geht an die Werkbank"; }
+    else if (["werkbank","muehle","baeckerei","stall"].includes(d?.art)) { l.beruf = null; a = auftrag("werkeln", x, y, true); text = "geht arbeiten"; }
     else if (d?.art === "wachhaus") {
       if (l.beruf !== "wache" && S.leute.filter(o => o.beruf === "wache").length >= wachPlaetze()) { melde("Alle Wachplätze sind besetzt."); continue; }
       l.beruf = "wache"; l.tun = null; l.pause = 0; text = "ist jetzt Wache"; continue;
@@ -154,10 +155,12 @@ function tippe(px, py) {
   if (wahl) { const o = (BAUTEN[wahl].g - 1) / 2; return baue(Math.round(wx - o), Math.round(wy - o)); }
   const l = anPunkt(px, py);
   if (l) { waehle(l); return anzeige(); }
+  const tier = tierBei(px, py);
+  if (tier) return schickeJagen(tier);
   if (!gewaehlt) { const d = gebaeudeBei(px, py); if (d) oeffne(d); return; }
   // Bäume und Häuser ragen nach oben: notfalls auch die Kachel darunter prüfen.
   let x = Math.round(wx), y = Math.round(wy);
-  if (!dingBei(x, y)) { const [ux, uy] = welt(px, py + 44 * kam.z).map(Math.round); const u = dingBei(ux, uy); if (u && ["baum","bau","gold",...GEBAEUDE].includes(u.art)) { x = ux; y = uy; } }
+  if (!dingBei(x, y)) { const [ux, uy] = welt(px, py + 44 * kam.z).map(Math.round); const u = dingBei(ux, uy); if (u && ["baum","bau","gold","apfel",...GEBAEUDE].includes(u.art)) { x = ux; y = uy; } }
   befiehl(x, y);
 }
 $("a-zu").onclick = () => waehle(null);
@@ -167,7 +170,7 @@ $("a-alle").onclick = () => { gewaehlte = S.leute.filter(l => !l.beruf); gewaehl
 const finger = new Map();
 let gezogen = 0;
 const zoome = (f, px, py) => {
-  const z = Math.min(2, Math.max(.45, kam.z * f));
+  const z = Math.min(2, Math.max(.4, kam.z * f));
   kam.x += (px - W/2) * (1/kam.z - 1/z); kam.y += (py - H/2) * (1/kam.z - 1/z); kam.z = z;
 };
 const klemme = () => { const [x, y] = gitter(kam.x, kam.y).map(v => Math.min(N - 11, Math.max(10, v))); [kam.x, kam.y] = iso(x, y); };
@@ -197,6 +200,7 @@ function gebaeudeBei(px, py) {
   return null;
 }
 $("menue").onclick = () => $("info").showModal();
+$("essen").parentElement.onclick = () => melde(essenText());
 $("weiter").onclick = () => $("info").close();
 $("nacht").onclick = () => { S.zeit = Math.floor((S.zeit || 0) / 290) * 290 + 165; MONSTER.length = 0; spawnUhr = 6; $("info").close(); melde("Es wird Nacht …"); };
 $("neu").onclick = () => {
@@ -208,7 +212,7 @@ $("neu").onclick = () => {
 function bild(ms) {
   const dt = Math.min(.1, (ms - alt) / 1000 || 0); alt = ms; uhr = ms / 1000;
   if (!$("info").open) { schritt(dt); seitSichern += dt; }
-  if (seitSichern > 4) { seitSichern = 0; sichern(); }
+  if (seitSichern > 10) { seitSichern = 0; sichern(); }
   zeichne(ms / 1000); anzeige(); zeichneInnen();
   requestAnimationFrame(bild);
 }
