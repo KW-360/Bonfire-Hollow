@@ -1,6 +1,6 @@
 "use strict";
 /* ---------- Die 26 Monster (aus den Entwürfen A–Z) ---------- */
-const MONSTERBILD = (() => {
+let MONSTERBILD = (() => {
 let s=7;const z=()=>(s=(s*16807)%2147483647)/2147483647;
 const P=(f,...p)=>{g.fillStyle=f;g.beginPath();g.moveTo(...p[0]);for(const q of p.slice(1))q.length===4?g.quadraticCurveTo(...q):g.lineTo(...q);g.closePath();g.fill()};
 const L=(c,w,...p)=>{g.strokeStyle=c;g.lineCap='round';g.lineJoin='round';for(let i=1;i<p.length;i++){g.lineWidth=Array.isArray(w)?w[0]+(w[1]-w[0])*(i-1)/Math.max(1,p.length-2):w;g.beginPath();g.moveTo(...p[i-1]);g.lineTo(...p[i]);g.stroke()}};

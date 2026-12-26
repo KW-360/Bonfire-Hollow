@@ -21,16 +21,17 @@ function blattInhalt() {
     return {titel:"Upgrades", text:meine ? "Deine Power-ups: " + meine : "", kopf:reiter_, liste, art:"raster"};
   }
   if (menue === "lager") {
+    const funde = Object.entries(BEUTE).filter(([k]) => beuteZahl(k)).map(([k, [b, n, h]]) => `${b} ${n} ${beuteZahl(k)}`).join(" · ");
     const liste = Object.entries(MAT).filter(([k, v]) => v[2] <= epoche() || matHat(k)).map(([k, [name, bild_]]) => {
       const aus_ = Object.entries(WERKE).find(([, w]) => w[8][k]);
       return {text:`<span>${bild_}</span><b>${name} <em>${Math.floor(matHat(k))}</em></b><small>${aus_ ? aus_[1][0] : "draußen zu finden"}</small>`, klasse:matHat(k) ? "gut" : "", tun:() => { if (aus_ && !gesperrt(aus_[0])) { menue = null; reiter = "Industrie"; zeigeKarten(); menue = "bauen"; } }};
     });
-    return {titel:"Materialien", text:"Betriebe verarbeiten von selbst, sobald jemand dort arbeitet. Neue kommen mit den Zeitaltern.", kopf:[], liste, art:"raster"};
+    return {titel:"Materialien", text:"Betriebe verarbeiten von selbst, sobald jemand dort arbeitet. Neue kommen mit den Zeitaltern." + (funde ? " Beute: " + funde : ""), kopf:[], liste, art:"raster"};
   }
   if (menue === "armee") {
-    const n = (S.armee || []).length, je = k => (S.armee || []).filter(u => u.typ === k).length;
-    const liste = Object.entries(SOLDAT).flatMap(([k, s]) => meilen() < s.ab
-      ? [{text:`<span>🔒</span><b>${s.name}</b><small>Meilenstein ${s.ab}</small>`, aus:true}]
+    const n = heerZahl(), je = k => (S.armee || []).filter(u => u.typ === k).length;
+    const liste = Object.entries(SOLDAT).filter(([, s]) => !s.nie).flatMap(([k, s]) => sperrGrund(k, s)
+      ? [{text:`<span>🔒</span><b>${s.name}</b><small>${sperrGrund(k, s)}</small>`, aus:true}]
       : [{id:"a-" + k, text:`<span>${s.bild}</span><b>${s.name} <em>${je(k)}</em></b><small class="preis">${preis(s.k)}</small>`, klasse:reicht(s.k) && n < armeeMax() ? "gut" : "", aus:!reicht(s.k) || n >= armeeMax(), tun:() => werbe(k, 1)},
          {text:`<span>${s.bild}</span><b>×5</b><small>auf einmal</small>`, aus:!reicht(s.k) || n >= armeeMax(), tun:() => werbe(k, 5)}]);
     const kopf = [

@@ -14,8 +14,8 @@ const knopf = (text, tun, klasse = "") => { const b = document.createElement("bu
 const preis = k => [k.holz && k.holz + " 🪵", k.essen && k.essen + " 🍞", k.stein && k.stein + " 🪨", k.gold && k.gold + " 🪙", k.xp && k.xp + " ⭐", ...Object.keys(MAT).map(m => k[m] && k[m] + " " + MAT[m][1])].filter(Boolean).join(" · ");
 
 /* ---------- Baumenü und Platzieren ---------- */
-const GRUPPEN = {Wohnen:["huette","herrenhaus","weg","garten","brunnen","latrine"], Nahrung:["kornspeicher","beet","fischerhuette","jagdhuette","stall","muehle","baeckerei","imkerei","winzer"], Rohstoffe:["holzlager","erzlager","holzhain","steinmine","goldmine","steinmetz"], Industrie:["saegewerk","gerberei","koehlerei","eisenmine","ziegelei","weberei","kristallmine","manaquelle","stahlwerk","zahnradwerk","reaktor","chipfabrik","plasmawerk"], Handwerk:["lager","werkbank","schmiede","toepferei","schneiderei"], Stadt:["taverne","markt","kirche","heiler","schule","denkmal","badehaus","bibliothek","rathaus","kathedrale"], Kampf:["wachhaus","kaserne","palisade","mauer","tor","wachturm","feuerschale","magierturm","leuchtfeuer"]};
-const REITERBILD = {Wohnen:"🏠", Nahrung:"🍞", Rohstoffe:"🪵", Handwerk:"🔨", Industrie:"🏭", Stadt:"🏛️", Kampf:"⚔️"};
+const GRUPPEN = {Wohnen:["huette","herrenhaus","weg","garten","brunnen","latrine"], Nahrung:["kornspeicher","beet","fischerhuette","jagdhuette","stall","muehle","baeckerei","imkerei","winzer"], Rohstoffe:["holzlager","erzlager","holzhain","steinmine","goldmine","steinmetz"], Industrie:["saegewerk","gerberei","koehlerei","eisenmine","ziegelei","weberei","kristallmine","manaquelle","stahlwerk","zahnradwerk","reaktor","chipfabrik","plasmawerk"], Handwerk:["lager","werkbank","schmiede","toepferei","schneiderei"], Völker:["elfenhain","zwergenhalle"], Stadt:["taverne","markt","kirche","heiler","schule","denkmal","badehaus","bibliothek","rathaus","kathedrale"], Kampf:["stachel","oelfass","mine","wachhaus","kaserne","palisade","mauer","tor","wachturm","feuerschale","magierturm","leuchtfeuer"]};
+const REITERBILD = {Wohnen:"🏠", Nahrung:"🍞", Rohstoffe:"🪵", Handwerk:"🔨", Industrie:"🏭", Stadt:"🏛️", Völker:"🧝", Kampf:"⚔️"};
 let reiter = "Wohnen", plan = null;
 for (const name of Object.keys(GRUPPEN)) { const e = knopf(`${REITERBILD[name]} ${name}`, () => { reiter = name; zeigeKarten(); anzeige(); }); e.dataset.g = name; $("reiter").append(e); }
 const imMenue = () => GRUPPEN[reiter].filter(k => (AB[k] || 0) < EPOCHEN.length);   // spätere Zeitalter erst, wenn es sie gibt
@@ -402,7 +402,7 @@ function bild(ms) {
   if (!haelt() && !S.start && !S.ende) { schritt(dt); seitSichern += dt; }
   if ((kartenUhr += dt) > .4) { kartenUhr = 0; maleKarte(); }
   if (seitSichern > 10) { seitSichern = 0; sichern(); }
-  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleStufen(); maleZeiger(); } anzeige(); startText(); zeichneInnen(); neuSchritt();
+  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleStufen(); maleMeteor(); maleZeiger(); } anzeige(); startText(); zeichneInnen(); neuSchritt();
   requestAnimationFrame(bild);
 }
 addEventListener("resize", groesse);

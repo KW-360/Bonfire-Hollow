@@ -40,7 +40,7 @@ function schreckKarte(k) {
 /* ----- Die Nacht: die Monster wollen ans Feuer ----- */
 let feuerAlarm = -99, flammenUhr = 0;
 const MAUERN = ["palisade","mauer","tor","feuerschale"];
-const ZUG = k => MAUERN.includes(k) || k === "weg" || k === "beet";
+const ZUG = k => MAUERN.includes(k) || k === "weg" || k === "beet" || k === "stachel";
 function greifeMauer(m, d, dt) {
   if ((m.schlag -= dt) > 0) return;
   const a = ART[m.art]; m.schlag = a.takt; m.stoss = .3;
@@ -123,7 +123,7 @@ Object.assign(BAUTEN, {
   wachturm:{name:"Wachturm",bild:"🗼",holz:25,stein:20,dauer:18,g:1,hilfe:"1 Schütze"},
 });
 GEBAEUDE.push("wachturm");
-const istMauer = k => k === "palisade" || k === "mauer" || k === "weg" || k === "beet";
+const istMauer = k => k === "palisade" || k === "mauer" || k === "weg" || k === "beet" || k === "stachel";
 const sofort = k => ZUG(k);
 // Kacheln von Anfang bis Ende, immer Kante an Kante (keine Lücken an Ecken).
 function mauerFelder(p) {

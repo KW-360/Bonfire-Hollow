@@ -90,6 +90,11 @@ function feldSchritt(dt) {
 
 /* ----- Neuigkeiten: blinken, bis man hingeschaut hat ----- */
 const NEUES = [
+  {k:"faehig", wenn:() => !document.getElementById("faehig").hidden, text:"Dein Held hat <b>Fähigkeiten</b>: links antippen!", ziel:"f-meteor"},
+  {k:"voelker", wenn:() => epoche() >= 1 && !hatBau("elfenhain"), text:"Die <b>Elfen</b> suchen eine Heimat: Bauen ➜ Völker ➜ Elfenhain.", ziel:"d-bauen"},
+  {k:"zwerge", wenn:() => epoche() >= 2 && !hatBau("zwergenhalle"), text:"Die <b>Zwerge</b> klopfen an: baue die Zwergenhalle.", ziel:"d-bauen"},
+  {k:"fallen", wenn:() => (S.stat?.wellen || 0) >= 1, text:"Neu: <b>Fallen</b> unter Bauen ➜ Kampf. Lege sie vor deine Stadt.", ziel:"d-bauen"},
+  {k:"selten", wenn:() => hatBau("elfenhain") && S.dinge.some(d => SELTENES[d.art] && erkundet(d.x, d.y)), text:"Draußen leuchtet etwas <b>Seltenes</b>. Schicke deine Armee hin!", ziel:"d-armee"},
   {k:"bretter", wenn:() => !anzahl("saegewerk") && S.holz >= 60 && S.stein >= 20, text:"Baue ein <b>Sägewerk</b> (Bauen ➜ Industrie): es macht aus Holz Bretter.", ziel:"d-bauen"},
   {k:"material", wenn:() => Object.values(S.m || {}).some(n => n > 0), text:"Dein erstes <b>Material</b>! Oben antippen zeigt alles.", ziel:"mat"},
   {k:"stufen", wenn:() => reicht({holz:100, stein:60}) && S.dinge.some(d => STUFENBAR(d) && !(d.lv > 1) && PLATZ[d.art] && arbeiter(d).length), text:"Gebäude antippen und auf <b>Stufe II</b> ausbauen: viel mehr Ertrag.", ziel:"d-bauen"},
