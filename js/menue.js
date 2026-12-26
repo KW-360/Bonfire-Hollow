@@ -37,10 +37,10 @@ function blattInhalt() {
     const w = welle();
     const kopf = [
       {id:"w-boss", text:`👹 Bosswelle ${meilen() + 1} rufen`, klasse:"boss", aus:!!w.aktiv, tun:() => { menue = null; starteWelle(true); }},
-      {id:"w-jetzt", text:"⚔️ Nächste Horde sofort", aus:!!w.aktiv, tun:() => { menue = null; starteWelle(false); }},
+      {id:"w-jetzt", text:"🌙 Nacht sofort beginnen", aus:!!w.aktiv, tun:() => { menue = null; starteWelle(false); }},
     ];
     const liste = MEILENSTEINE.slice(1).map((m, i) => ({text:`<span>${meilen() > i ? "🏆" : meilen() === i ? "🎯" : "🔒"}</span><b>Meilenstein ${i + 1}</b><small>${m}</small>`, aus:meilen() < i, klasse:meilen() > i ? "gut" : ""}));
-    return {titel:`Horden · Welle ${w.nr}`, text:"Besiege den Boss, um einen Meilenstein und ein Power-up zu bekommen. Alle drei Wellen gibt es auch eins.", kopf, liste, art:"raster"};
+    return {titel:`Horden · Nacht ${w.nr}`, text:`${MODI[modus()][0]} · Jede überstandene Nacht gibt eine Karte, Bosse geben legendäre. Nächste Horde: ${gegnerZahl(w.nr + 1)} Gegner.`, kopf, liste, art:"raster"};
   }
   return null;
 }

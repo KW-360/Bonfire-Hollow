@@ -27,7 +27,7 @@ neuUp("tuerme", "kampf", "Turmgeschosse", "🏹", "Türme +25 % Schaden", {stein
 neuUp("mauern", "kampf", "Festes Mauerwerk", "🧱", "+30 % Leben für Mauern und Häuser", {stein:60});
 neuUp("beute", "kampf", "Beutezug", "💰", "+25 % Gold je Gegner", {gold:30, xp:5});
 neuUp("licht", "feuer", "Feuerschein", "🔆", "Licht reicht 1 Feld weiter", {holz:80, stein:40}, 10);
-const ertrag = k => (1 + .25 * stufeVon("e_" + k)) * (1 + .3 * pow("ernte")) * (meilen() >= 4 ? 1.5 : 1);
+const ertrag = k => (1 + .08 * bonus("ertrag")) * (1 + .25 * stufeVon("e_" + k)) * (1 + .3 * pow("ernte")) * (meilen() >= 4 ? 1.5 : 1);
 const haltbar = () => (1 + .3 * stufeVon("mauern")) * (1 + .5 * pow("ziegel"));
 const volkLeben = () => (1 + .15 * stufeVon("zaeh")) * (1 + .25 * pow("zaeh"));
 const kraft = () => (1 + .25 * pow("scharf")) * (meilen() >= 6 ? 1 + .1 * (meilen() - 5) : 1);
@@ -86,7 +86,9 @@ function laufeFeind(m, zx, zy, v, dt) {
   }
   const e = Math.hypot(ux - m.x, uy - m.y) || 1, nx = m.x + (ux - m.x) / e * v * dt, ny = m.y + (uy - m.y) / e * v * dt;
   if (Math.abs((ux - m.x) - (uy - m.y)) > .1) m.blick = ux - m.x - (uy - m.y) > 0 ? 1 : -1;
-  const d = dingBei(Math.round(nx), Math.round(ny));
+  let d = dingBei(Math.round(nx), Math.round(ny));
+  const ax = Math.round(m.x), ay = Math.round(m.y), bx = Math.round(nx), by = Math.round(ny);
+  if (!fliegt && ax !== bx && ay !== by && !(hindernis(d) && d.art !== "bau")) { const e1 = dingBei(bx, ay), e2 = dingBei(ax, by); d = hindernis(e1) ? e1 : hindernis(e2) ? e2 : d; }
   if (!fliegt && hindernis(d) && d.art !== "bau") {
     if (d === dingBei(Math.round(m.x), Math.round(m.y))) { m.x = nx; m.y = ny; return; }     // steckt schon drin: heraus
     if (!ORTE.includes(d.art)) return greifeBau(m, d, dt);
@@ -99,6 +101,7 @@ function greifeBau(m, d, dt) {
   if ((m.schlag -= dt) > 0) return;
   const a = ART[m.art]; m.schlag = a.takt; m.stoss = .3;
   d.leben = (d.leben ?? bauLeben(d)) - a.schaden * (m.kraft || 1) * (a.riese || m.boss ? 2 : a.brecher || 1) * .5;
+  if (sanft() && MAUERLEBEN[d.art] === undefined) d.leben = Math.max(1, d.leben);
   effekt({art:"splitter", x:d.x, y:d.y, was:"fels"}); ton("treffer");
   if (d.leben > 0) return;
   effekt({art:"staub", x:d.x, y:d.y, g:1.3}); delete d.leben;
@@ -134,67 +137,93 @@ function befreie(l) {
   }
 }
 
-/* ----- Horden ----- */
-const PAUSE_WELLE = 150;
+/* ----- Tag, Nacht und Horden ----- */
+const welle = () => S.w ||= {nr:0, in:tagDauer(), aktiv:null};
+const imAlarm = () => !!S?.w?.aktiv;
 const BOSSE = ["F","L","U","J","P","I","K","Y","W","Z"];
-const welle = () => S.w ||= {nr:0, in:200, aktiv:null};
-const imAlarm = () => !!S.w?.aktiv;
+// Stützpunkte: [Welle, Gegner]
+const KURVE = [[1,15],[3,35],[6,100],[9,220],[12,450],[15,800],[18,1300],[22,2200],[25,3000]];
+function gegnerZahl(w) {
+  if (sanft()) return Math.min(150, Math.round(3 + 2.5 * w + .12 * w * w));
+  if (w > 25) return Math.round(3000 * 1.15 ** (w - 25));
+  for (let i = 1; i < KURVE.length; i++) if (w <= KURVE[i][0]) { const [a, b] = [KURVE[i - 1], KURVE[i]]; return Math.round(a[1] + (b[1] - a[1]) * (w - a[0]) / (b[0] - a[0])); }
+  return 15;
+}
+const staerke = stufe => (1 + (sanft() ? .04 : .09) * (stufe - 1)) * (stufe > 25 ? 1.1 ** (stufe - 25) : 1);
 function starteWelle(boss) {
-  const w = welle(); if (w.aktiv || S.start) return;
+  const w = welle(); if (S.start || S.ende || boss && w.aktiv?.boss) return;
+  const alt = w.aktiv;
   if (!boss) w.nr++;
-  const stufe = boss ? meilen() + 1 : w.nr, n = Math.min(160, Math.round(boss ? 12 + 8 * stufe : 6 + 4 * stufe + stufe * stufe * .15));
-  const richtungen = Array.from({length:Math.min(4, 1 + Math.floor(stufe / 3))}, () => Math.random() * 6.283);
-  w.aktiv = {boss:boss ? stufe : 0, rest:n, gesamt:n, stufe:Math.max(1, boss ? Math.max(w.nr, 2 * stufe) : w.nr), richtungen, zeit:0, uhr:0};
+  const stufe = boss ? meilen() + 1 : w.nr, zahl = boss ? Math.round((12 + 10 * stufe) * (sanft() ? .5 : 1)) : gegnerZahl(w.nr);
+  const n = zahl + (alt?.rest || 0);
+  w.aktiv = {boss:boss ? stufe : 0, rest:n, gesamt:n, stufe:Math.max(1, boss ? Math.max(w.nr, 3 * stufe - 2) : w.nr), zeit:0, uhr:0};
   S.themaNacht = -1; waehleThema(w.aktiv.stufe);
+  const st = S.stat ||= {wellen:0, besiegt:0, groesste:0, leute:0}; st.groesste = Math.max(st.groesste, n);
   if (boss) {
-    const k = BOSSE[(stufe - 1) % BOSSE.length], m = rufeGegner(k, richtungen[0], w.aktiv.stufe);
-    Object.assign(m, {boss:stufe, max:Math.round((ART[k].riese ? 55 : 45) * (1 + .9 * (stufe - 1))), kraft:1 + .2 * stufe, mass:ART[k].riese ? 1.25 : 1.8}); m.leben = m.max;
+    const k = BOSSE[(stufe - 1) % BOSSE.length], m = rufeGegner(k, Math.random() * 6.283, w.aktiv.stufe);
+    Object.assign(m, {boss:stufe, max:Math.round((ART[k].riese ? 55 : 45) * (1 + .9 * (stufe - 1)) * (sanft() ? .6 : 1)), kraft:1 + .2 * stufe, mass:ART[k].riese ? 1.25 : 1.8}); m.leben = m.max;
     melde(`👹 BOSSWELLE ${stufe}: ${ART[k].name}!`);
-  } else melde(`⚔️ Welle ${w.nr}: ${n} Gegner kommen!`);
+  } else melde(`🌙 Nacht ${w.nr}: ${n} Gegner von allen Seiten!`);
   ton("horn"); sichern();
 }
-function rufeGegner(k, richtung, stufe) {
-  let r = radius() + 3;
-  const w = richtung + (Math.random() - .5) * .7;
+// Gegner kommen immer von außerhalb der Stadt, auch außerhalb aller Mauern.
+let stadtR = 10, stadtUhr = -1;
+function stadtRadius() {
+  if (Math.abs(S.zeit - stadtUhr) > 2) { stadtUhr = S.zeit; stadtR = radius(); for (const d of S.dinge) if (hindernis(d) && !ORTE.includes(d.art)) stadtR = Math.max(stadtR, Math.hypot(d.x - MITTE, d.y - MITTE) + 1); }
+  return stadtR;
+}
+function randOrt(richtung) {
+  const w = richtung + (Math.random() - .5) * .5;
   let x, y;
-  for (; r < 50; r += 1) { x = MITTE + Math.cos(w) * r; y = MITTE + Math.sin(w) * r; if (x < 3 || y < 3 || x > N - 4 || y > N - 4) break; if (!imLicht(x, y) && !dingBei(Math.round(x), Math.round(y))) break; }
-  const m = neuerFeind(k, x, y, {blick:1, kraft:1 + Math.min(1.5, .04 * (stufe - 1))});
-  m.max = m.leben = Math.ceil(ART[k].leben * (1 + .09 * (stufe - 1))); MONSTER.push(m);
+  for (let r = stadtRadius() + 3 + Math.random() * 3; r < 60; r += 1) { x = MITTE + Math.cos(w) * r; y = MITTE + Math.sin(w) * r; if (x < 3 || y < 3 || x > N - 4 || y > N - 4) break; const d = dingBei(Math.round(x), Math.round(y)); if (!d || !hindernis(d) && d.art !== "wasser") break; }
+  return [Math.max(2, Math.min(N - 3, x)), Math.max(2, Math.min(N - 3, y))];
+}
+function rufeGegner(k, richtung, stufe) {
+  const [x, y] = randOrt(richtung);
+  const m = neuerFeind(k, x, y, {blick:1, kraft:1 + Math.min(2.5, .04 * (stufe - 1))});
+  m.max = m.leben = Math.ceil(ART[k].leben * staerke(stufe)); MONSTER.push(m);
   if (!(S.kennt ||= []).includes(k)) { S.kennt.push(k); schreckKarte(k); }
   return m;
 }
+const maxLebend = () => sanft() ? 80 : 260;
 function welleSchritt(dt) {
   const w = welle();
   if (!w.aktiv) {
     const vor = w.in; w.in -= dt;
-    if (vor > 20 && w.in <= 20) { melde("🔔 Die Horde naht. Noch 20 Sekunden!"); ton("horn"); }
+    if (vor > 30 && w.in <= 30) { melde("🌆 Die Dämmerung kommt. Noch 30 Sekunden!"); ton("horn"); }
     if (w.in <= 0) starteWelle(false);
     return;
   }
   const a = w.aktiv; a.zeit += dt;
-  if (a.rest > 0 && (a.uhr -= dt) <= 0 && MONSTER.filter(m => !m.raub).length < 70) {
-    a.uhr = 22 / a.gesamt * (2 + Math.random() * 2);
-    const ri = a.richtungen[Math.floor(Math.random() * a.richtungen.length)];
-    const k = S.thema[Math.floor(Math.random() * S.thema.length)];
-    for (let i = Math.min(a.rest, 3); i > 0; i--) { rufeGegner(ART[k].riese ? "A" : k, ri, a.stufe); a.rest--; }
+  if (a.rest > 0) {
+    a.uhr += dt * Math.max(.8, a.gesamt / 80);
+    let platz = maxLebend() - MONSTER.length;
+    while (a.uhr >= 1 && a.rest > 0 && platz > 0) {
+      const ri = Math.random() * 6.283, k = S.thema[Math.floor(Math.random() * S.thema.length)];
+      for (let i = Math.min(a.rest, platz, Math.ceil(a.uhr), 3); i > 0; i--) { rufeGegner(ART[k].riese ? "A" : k, ri, a.stufe); a.rest--; a.uhr--; platz--; }
+    }
+    a.uhr = Math.min(a.uhr, 3);
   }
-  const boss = MONSTER.find(m => m.boss);
+  // Wer irgendwo hängt, kommt neu von außen.
+  if ((a.haengt = (a.haengt || 0) + dt) > 8) {
+    a.haengt = 0;
+    for (const m of MONSTER) { if (!m.raub && !m.boss && m.stoss <= -8 && Math.hypot(m.x - (m.hx ?? 0), m.y - (m.hy ?? 0)) < .6) [m.x, m.y] = randOrt(Math.random() * 6.283); m.hx = m.x; m.hy = m.y; }
+  }
   if (a.rest <= 0 && !MONSTER.some(m => !m.raub)) return endeWelle(true);
-  if (a.zeit > (a.boss ? 200 : 130)) return endeWelle(!a.boss || !boss);
+  if (sanft() && a.zeit > 150) return endeWelle(false);
 }
 function endeWelle(sieg) {
-  const w = welle(), a = w.aktiv; w.aktiv = null; w.in = PAUSE_WELLE;
+  const w = welle(), a = w.aktiv; w.aktiv = null; w.in = tagDauer();
   for (const m of MONSTER) if (!m.raub) effekt({art:"staub", x:m.x, y:m.y, g:.7});
   for (let i = MONSTER.length - 1; i >= 0; i--) if (!MONSTER[i].raub) MONSTER.splice(i, 1);
+  if (!sieg) { melde("🌅 Die Horde zieht ab. Ein neuer Morgen."); sichern(); return; }
+  S.wahlen = (S.wahlen || 0) + 1;
   if (a.boss) {
-    if (sieg) { S.meilen = meilen() + 1; S.gold += 100 * a.boss; S.xp += 20 * a.boss; S.wahlen = (S.wahlen || 0) + 1; melde(`🏆 Meilenstein ${S.meilen}: ${MEILENSTEINE[S.meilen] || "+10 % Schaden"}`); ton("sieg"); }
-    else melde("💨 Der Boss ist entkommen. Rüste auf und rufe ihn erneut.");
+    S.meilen = meilen() + 1; S.gold += 100 * a.boss; S.xp += 20 * a.boss; S.legendaer = (S.legendaer || 0) + 1; melde(`🏆 Meilenstein ${S.meilen}: ${MEILENSTEINE[S.meilen] || "+10 % Schaden"}`);
   } else {
-    const gold = 15 + 6 * w.nr; S.gold += gold; S.xp += 4 + w.nr;
-    if (w.nr % 3 === 0) S.wahlen = (S.wahlen || 0) + 1;
-    melde(`🌟 Welle ${w.nr} abgewehrt! +${gold} Gold`); ton("sieg");
+    S.stat.wellen++; const gold = 15 + 6 * w.nr; S.gold += gold; S.xp += 4 + w.nr; melde(`🌅 Nacht ${w.nr} überstanden! +${gold} Gold`);
   }
-  sichern();
+  ton("sieg"); sichern();
 }
 const MEILENSTEINE = [null, "Ritter in deiner Armee", "Katapulte in deiner Armee", "Deine Armee trifft 30 % härter", "Alle Erträge +50 %", "Drachenfeuer: Die Flamme brennt dreifach"];
 
@@ -411,9 +440,10 @@ function hainSchritt(dt) {
 
 /* ----- Ein Takt ----- */
 let chaosUhr = 0, steuerUhr = 0;
+
 function chaosSchritt(dt) {
   if ((lichtUhr -= dt) <= 0) { lichtUhr = .7; lichtNeu(); }
-  welleSchritt(dt); raeuberSchritt(dt); armeeSchritt(dt); hainSchritt(dt);
+  welleSchritt(dt); raeuberSchritt(dt); armeeSchritt(dt); hainSchritt(dt); rundeSchritt(dt);
   if ((steckUhr += dt) > 1) { steckUhr = 0; for (const l of S.leute) if (!drinnen(l)) befreie(l); for (const u of S.armee || []) befreie(u); }
   if ((steuerUhr += dt) > 10) { steuerUhr = 0; S.gold += 2 * stufeVon("steuer"); }
   for (const l of S.leute) {

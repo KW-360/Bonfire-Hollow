@@ -18,7 +18,7 @@ function verletze(l, schaden, feind) {
   l.leben = (l.leben ?? maxLeben(l)) - s; l.getroffen = 4;
   effekt({art:"text", x:l.x, y:l.y, text:"−" + s}); ton("treffer"); rot();
   if (t - alarmZeit > 7) { alarmZeit = t; melde(`⚔️ ${l.name} wird angegriffen!`); }
-  if (l.leben <= 0) { if (istHeld(l)) heldFaellt(l); else l.tot = true; return; }
+  if (l.leben <= 0) { if (istHeld(l) || sanft()) heldFaellt(l); else l.tot = true; return; }
   if (l.beruf === "wache" || kaempfer(l) && l.leben > 40 || l.tun?.flucht || l.tun?.art === "angriff" && l.tun.befehl) return;
   if (l.leben < 40 || l.typ === "ängstlich" || istKind(l)) {
     l.tun = {art:"gehen", x:MITTE + Math.round(Math.random() * 2 - 1), y:MITTE + 2, zeit:0, befehl:true, flucht:true}; l.angst = 5; l.last = null; l.pause = 0;
@@ -32,7 +32,7 @@ function stirb(l) {
   effekt({art:"staub", x, y, g:1}); ton("tod"); melde(`✝️ ${l.name} ist gefallen.`); sichern();
 }
 function triff(z, schaden, l) {
-  if (!feinde().includes(z)) return;
+  if (!feinde().includes(z) || z.leben <= 0) return;
   if (l?.held && z.leben <= schaden) heldErfahrung(ART[z.art].wert || 2);
   z.leben -= schaden; z.weh = .25; if (!ART[z.art].riese) z.zurueck = .4;
   effekt({art:"splitter", x:z.x, y:z.y, was:"fels"});
@@ -42,7 +42,7 @@ function triff(z, schaden, l) {
   liste.splice(i, 1);
   if (z.art === "nest") return nestZerstoert(z);
   const lohn = ART[z.art].wert || 2, gold = Math.round((z.boss ? 60 : ART[z.art].riese ? 25 : 1) * (1 + .25 * stufeVon("beute")) * (1 + .5 * pow("gier")));
-  S.xp += lohn; S.gold += gold; effekt({art:"staub", x:z.x, y:z.y, g:.8}); if (gold > 8) effekt({art:"text", x:z.x, y:z.y, text:`+${lohn} ⭐ +${gold} 🪙`});
+  if (S.stat) S.stat.besiegt++; S.xp += z.boss || ART[z.art].riese || Math.random() < .3 ? lohn : 0; S.gold += gold; effekt({art:"staub", x:z.x, y:z.y, g:.8}); if (gold > 8) effekt({art:"text", x:z.x, y:z.y, text:`+${lohn} ⭐ +${gold} 🪙`});
   if (z.ruine !== undefined && !S.feinde.some(f => f.ruine === z.ruine)) pluendere(z.ruine);
 }
 function pluendere(nr_) {
@@ -163,8 +163,7 @@ function startJa() {
     if (S.start === "haus") { S.start = "wache"; stelleBereit("wachhaus"); }
     else {
       delete S.start; $("setzen").hidden = true; $("s-nein").hidden = false;
-      S.holz += 10 * funken(); S.essen += 10 * funken();
-      for (let i = 0; i < 3; i++) { neuerBewohner(MITTE + i - 1, MITTE + 1.4); S.leute.at(-1).jahre = 18 + i * 5; }
+            for (let i = 0; i < 3; i++) { neuerBewohner(MITTE + i - 1, MITTE + 1.4); S.leute.at(-1).jahre = 18 + i * 5; }
       [kam.x, kam.y] = iso(MITTE, MITTE); melde("Dein Dorf erwacht."); ton("schatz");
     }
   }

@@ -1,0 +1,131 @@
+"use strict";
+/* ---------- Die Runde: Spielweisen, Ende und Funken, alle einteilen, Felder, Neuigkeiten ---------- */
+const modus = () => S?.modus || "normal";
+const sanft = () => modus() === "entspannt";
+const tagDauer = () => sanft() ? 480 : 300;
+const MODI = {normal:["⚔️ Normal","5 Minuten Tag, dann die Horde. Die wird riesig. Geht das Feuer aus, ist die Runde vorbei."],
+  entspannt:["🌿 Entspannt","8 Minuten Tag, kleine Nächte. Niemand stirbt, nichts geht verloren."]};
+
+/* ----- Funken und dauerhafte Boni ----- */
+const BONUS_KEY = "bonfire-hollow-bonus";
+const BONI = {leute:["🧑","Mehr Startleute","+1 Bewohner zu Beginn",2,10], heer:["⚔️","Startarmee","+2 Schwertkämpfer zu Beginn",3,10], ertrag:["🌾","Alte Weisheit","+8 % Erträge für immer",2,99],
+  held:["⭐","Legendenheld","Held +15 % Schaden und Leben",2,99], vorrat:["📦","Volle Säcke","+60 Holz, Essen, Stein zu Beginn",1,99], karte:["🃏","Glückskarte","1 Karte schon zu Beginn",4,3]};
+let boniSpeicher = null;
+const boni = () => { if (!boniSpeicher) { try { boniSpeicher = JSON.parse(localStorage.getItem(BONUS_KEY)) || {}; } catch { boniSpeicher = {}; } } return boniSpeicher; };
+const bonus = k => boni()[k] || 0;
+const bonusPreis = k => BONI[k][3] + bonus(k);
+function kaufeBonus(k) {
+  const p = bonusPreis(k); if (funken() < p || bonus(k) >= BONI[k][4]) return;
+  boni()[k] = bonus(k) + 1;
+  try { localStorage.setItem(BONUS_KEY, JSON.stringify(boni())); localStorage.setItem(FUNKEN_KEY, funken() - p); } catch {}
+  ton("sieg"); zeigeEnde();
+}
+const funkenLohn = () => Math.floor(((S.stat?.wellen || 0) + Math.floor((S.stat?.wellen || 0) ** 2 / 20) + 3 * meilen() + Math.floor(S.leute.length / 10)) * (sanft() ? .5 : 1));
+function rundeEnde(grund) {
+  if (S.ende) return;
+  S.ende = {grund, funken:funkenLohn()};
+  try { localStorage.setItem(FUNKEN_KEY, funken() + S.ende.funken); } catch {}
+  MONSTER.length = 0; if (S.w) S.w.aktiv = null; sichern(); ton("tod");
+}
+function zeigeEnde() {
+  const e = S.ende, s = S.stat || {};
+  document.getElementById("ende-titel").textContent = e.grund === "weiter" ? "Ihr zieht weiter" : "Das Feuer ist erloschen";
+  document.getElementById("ende-zahlen").innerHTML = `<div><b>${s.wellen || 0}</b>Nächte überstanden</div><div><b>${s.besiegt || 0}</b>Gegner besiegt</div><div><b>${s.groesste || 0}</b>größte Welle</div><div><b>${s.leute || S.leute.length}</b>Bewohner</div><div><b>${Math.floor((S.zeit || 0) / 60)}</b>Minuten</div><div><b>+${e.funken}</b>Funken</div>`;
+  document.getElementById("ende-funken").textContent = `Du hast ${funken()} ✨ Funken. Kaufe Boni, die für immer bleiben:`;
+  document.getElementById("ende-boni").replaceChildren(...Object.entries(BONI).map(([k, [b, n, h, , max]]) => {
+    const voll = bonus(k) >= max, e_ = knopf(`<span>${b}</span><b>${n} ${bonus(k) || ""}</b><small>${h}</small><small>${voll ? "voll" : bonusPreis(k) + " ✨"}</small>`, () => kaufeBonus(k));
+    e_.disabled = voll || funken() < bonusPreis(k); return e_;
+  }));
+  const d = document.getElementById("ende"); if (!d.open) d.showModal();
+}
+function neueRunde() {
+  const held = S.held;
+  neuesSpiel(); S.held = {...held, xp:0, ausruestung:undefined}; schliesseBlaetter(); gewaehlte = []; gewaehlt = null; $("auswahl").hidden = true; menue = null;
+  $("ende").close(); sichern(); anzeige(); startText(); $("modus").showModal();
+}
+// Startboni, sobald das Dorf steht.
+function gibBoni() {
+  S.boniDa = true;
+  for (let i = 0; i < bonus("leute"); i++) neuerBewohner(MITTE + (i % 5) - 2, MITTE + 2);
+  for (const k of ["holz","essen","stein"]) S[k] += 60 * bonus("vorrat");
+  S.armee ||= [];
+  for (let i = 0; i < 2 * bonus("heer"); i++) { const u = {typ:"schwert", x:MITTE - 2 + i % 5, y:MITTE + 3, blick:1, schlag:0, nr:(S.armeeNr = (S.armeeNr || 0) + 1)}; u.leben = soldatLeben(u); S.armee.push(u); befreie(u); }
+  S.wahlen = (S.wahlen || 0) + bonus("karte");
+}
+
+/* ----- Alle einteilen ----- */
+const ROHSTOFFE_GEWICHT = {holz:3, essen:3, stein:1.5, gold:1.5};
+const unbeschaeftigt = () => S.leute.filter(l => !istKind(l) && !l.stelle && !l.beruf && !l.held);
+function einteilen(laut = true) {
+  let n = 0, frei_ = unbeschaeftigt();
+  const offen = () => S.dinge.filter(d => PLATZ[d.art] && arbeiter(d).length < PLATZ[d.art]).sort((a, b) => arbeiter(a).length - arbeiter(b).length);
+  // Zuerst die Grundversorgung, dann die Betriebe, der Rest sammelt.
+  const sammler = k => S.leute.filter(l => l.beruf === k && !l.stelle).length;
+  const schicke = l => { const k = Object.keys(ROHSTOFFE_GEWICHT).sort((a, b) => sammler(a) / ROHSTOFFE_GEWICHT[a] - sammler(b) / ROHSTOFFE_GEWICHT[b])[0]; Object.assign(l, {beruf:k, tun:null, ort:null, pause:0, ohne:false}); n++; };
+  for (const k of ["holz","essen"]) if (!sammler(k) && !S.leute.some(l => l.beruf === k) && frei_.length) { const l = frei_.shift(); Object.assign(l, {beruf:k, tun:null, ort:null, pause:0}); n++; }
+  for (const d of offen()) while (arbeiter(d).length < PLATZ[d.art]) {
+    let l = frei_.shift();
+    if (!l && laut) l = S.leute.find(o => !istKind(o) && !o.stelle && !o.held && ROHSTOFFE_GEWICHT[o.beruf] && sammler(o.beruf) > 2);
+    if (!l || !stelleEin(l, d)) break;
+    n++;
+  }
+  for (const l of frei_) schicke(l);
+  if (laut) {
+    const leer = offen().reduce((s, d) => s + PLATZ[d.art] - arbeiter(d).length, 0);
+    S.auto = true;
+    melde(!n && !leer ? "Alle sind schon eingeteilt." : `${n} eingeteilt.` + (leer ? ` Noch ${leer} Plätze frei: Bilde mehr Bewohner aus.` : " Neue Bewohner packen ab jetzt selbst mit an."));
+    ton("knopf"); sichern(); anzeige();
+  }
+}
+
+/* ----- Große Felder ----- */
+Object.assign(BAUTEN.beet, {name:"Feld (ziehen)", holz:4, hilfe:"je Stück"});
+let feldUhr = 0;
+function feldSchritt(dt) {
+  if ((feldUhr += dt) < 12) return;
+  feldUhr = 0;
+  const reif = S.dinge.filter(d => d.art === "beet" && d.ruhe <= 0).length;
+  if (reif) S.essen += Math.round(reif * .4 * ertrag("essen"));
+}
+
+/* ----- Neuigkeiten: blinken, bis man hingeschaut hat ----- */
+const NEUES = [
+  {k:"einteilen", wenn:() => unbeschaeftigt().length > 2, text:"Ein Knopf für alle: <b>Alle einteilen</b>.", ziel:"einteilen"},
+  {k:"upgrades", wenn:() => kaufbar() > 0 && S.zeit > 90, text:"Du kannst dein erstes <b>Upgrade</b> kaufen.", ziel:"d-upgrades"},
+  {k:"armee", wenn:() => reicht(SOLDAT.schwert.k) && S.zeit > 30, text:"Wirb <b>Soldaten</b> an, bevor es dunkel wird.", ziel:"d-armee"},
+  {k:"nacht", wenn:() => !!S.w?.aktiv, text:"Die <b>Nacht</b> ist da. Halte das Feuer am Leben!", ziel:"d-welle"},
+  {k:"boss", wenn:() => (S.stat?.wellen || 0) >= 2, text:"Rufe die <b>Bosswelle</b>, wenn du dich traust: beste Belohnungen.", ziel:"d-welle"},
+  {k:"karte", wenn:() => (S.armee || []).length >= 4, text:"Deine Armee deckt die Karte auf. <b>Marschiere</b> ins Dunkle.", ziel:"d-armee"},
+];
+function neuGesehen(k) { (S.neu ||= {})[k] = 1; sichern(); }
+let neuJetzt = null, neuUhr = 0;
+function neuSchritt() {
+  const kasten = document.getElementById("neu-kasten");
+  if (S.start || S.ende) { kasten.hidden = true; return; }
+  if (!neuJetzt) neuJetzt = NEUES.find(n => !S.neu?.[n.k] && n.wenn()) || null;
+  kasten.hidden = !neuJetzt;
+  for (const e of document.querySelectorAll(".blink")) if (!neuJetzt || e.id !== neuJetzt.ziel) e.classList.remove("blink");
+  if (!neuJetzt) return;
+  setze$("neu-text", "✨ <b>NEU</b> " + neuJetzt.text);
+  document.getElementById(neuJetzt.ziel)?.classList.add("blink");
+}
+function neuFertig() { if (neuJetzt) neuGesehen(neuJetzt.k); neuJetzt = null; }
+function neuZeigen() {
+  const e = neuJetzt && document.getElementById(neuJetzt.ziel);
+  if (neuJetzt?.feld) { [kam.x, kam.y] = iso(...neuJetzt.feld()); klemme(); }
+  neuFertig(); e?.click();
+}
+addEventListener("click", e => { if (neuJetzt && e.target.closest?.("#" + neuJetzt.ziel)) neuFertig(); }, true);
+
+/* ----- Ein Takt ----- */
+let autoUhr = 0;
+function rundeSchritt(dt) {
+  if (!S.boniDa && !S.start && S.held && S.leute.length) gibBoni();
+  feldSchritt(dt);
+  if (S.auto && (autoUhr += dt) > 4) { autoUhr = 0; if (unbeschaeftigt().some(l => !l.tun?.befehl)) einteilen(false); }
+  const st = S.stat ||= {wellen:0, besiegt:0, groesste:0, leute:0};
+  st.leute = Math.max(st.leute, S.leute.length);
+  if (sanft()) S.glut = Math.max(S.glut, 15);
+  else if (S.glut <= 0 && imAlarm()) { if ((S.aus = (S.aus || 0) + dt) > 5) rundeEnde("feuer"); }
+  else S.aus = 0;
+}

@@ -23,14 +23,10 @@ function kaufe(k) {
 /* Funken bleiben über einen Neuanfang hinweg. */
 const FUNKEN_KEY = "bonfire-hollow-funken";
 const funken = () => { try { return +localStorage.getItem(FUNKEN_KEY) || 0; } catch { return 0; } };
-const tempoFunken = () => 1 + .04 * funken();
-const funkenJetzt = () => S.stufe + Math.floor(S.leute.length / 4) + Math.floor(Object.values(S.up || {}).reduce((a, b) => a + b, 0) / 3);
+const tempoFunken = () => 1;
+const funkenJetzt = () => funkenLohn();
 function weiterziehen() {
-  const n = funkenJetzt();
-  if (!confirm(`Weiterziehen? Du beginnst neu und behältst ${n} Funken. Jeder Funke macht für immer 4 % schneller und gibt 10 Holz und Essen zum Start.`)) return;
-  try { localStorage.setItem(FUNKEN_KEY, funken() + n); } catch { return melde("Die Funken lassen sich hier nicht speichern."); }
-  neuesSpiel(); schliesseBlaetter(); gewaehlte = []; gewaehlt = null; $("auswahl").hidden = true; sichern(); startText();
-  melde(`Neues Land. Du trägst ${funken()} Funken bei dir.`);
+  if (confirm("Die Runde beenden und mit Funken neu beginnen?")) { schliesseBlaetter(); rundeEnde("weiter"); }
 }
 
 const WERKZEUG_VON = {baum:"aexte", reisig:"aexte", fels:"hacken", gold:"hacken", busch:"sensen", beet:"sensen", apfel:"sensen"};

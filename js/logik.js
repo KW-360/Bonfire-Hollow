@@ -38,7 +38,7 @@ function trage(d) { for (const [x, y] of felder(d.x, d.y, groesseVon(d))) FELD.s
 function lege(d) { offenesLand = null; lichtUhr = 0; flussUhr = 0; S.dinge.push(d); trage(d); }
 function nimm(d) { offenesLand = null; lichtUhr = 0; flussUhr = 0; S.dinge.splice(S.dinge.indexOf(d), 1); for (const [x, y] of felder(d.x, d.y, groesseVon(d))) FELD.delete(nr(x, y)); }
 function ordne() { offenesLand = null; lichtUhr = 0; FELD.clear(); for (const d of S.dinge) trage(d); LEUCHTEN = S.dinge.filter(d => d.art === "leuchtfeuer" && d.an); }
-const effekt = e => { if (effekte.length < 160) effekte.push({...e, t0:uhr}); };
+const effekt = e => { if (effekte.length < (typeof MONSTER !== "undefined" && MONSTER.length > 70 ? 45 : 160)) effekte.push({...e, t0:uhr}); };
 
 function zufall(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 
@@ -476,7 +476,7 @@ function schritt(dt) {
 /* ---------- Speichern ---------- */
 const OHNE = new Set(["weg", "wegZu", "heim", "ohne", "schreck", "angst", "spass", "kachel", "stoss", "vu", "vv", "blick", "gang"]);
 function sichern() { try { if (!abwesend) S.zuletzt = Date.now(); localStorage.setItem(KEY, JSON.stringify(S, function (k, v) { return OHNE.has(k) && typeof this === "object" && !(k === "weg" && this === S) ? undefined : v; })); } catch {} }
-function neuSaeen(d) { if (S.holz >= 5) { S.holz -= 5; d.menge = VORRAT.beet; d.ruhe = RUHE.beet; } }
+function neuSaeen(d) { d.menge = VORRAT.beet; d.ruhe = RUHE.beet; }
 function laden() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));

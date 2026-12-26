@@ -31,6 +31,7 @@ function nebelSchritt() {
   let neu = decke(MITTE, MITTE, radius() + 7);
   for (const d of LEUCHTEN) neu = decke(d.x, d.y, 11) || neu;
   for (const l of S.leute) neu = decke(l.x, l.y, l.held && S.held?.klasse === "kundschafter" ? 14 : l.beruf === "wache" ? 9 : 6) || neu;
+  for (const u of S.armee || []) neu = decke(u.x, u.y, 10) || neu;
   for (const d of S.dinge) if (ORTE.includes(d.art) && !d.entdeckt && erkundet(d.x, d.y)) { d.entdeckt = true; melde(`🧭 Entdeckt: ${d.art === "ruine" ? "eine Ruine" : d.art === "hoehle" ? "eine Höhle" : d.art === "dorf" ? "ein verlassenes Dorf" : "ein Monsternest"}!`); }
   if (neu) speichereNebel();
 }

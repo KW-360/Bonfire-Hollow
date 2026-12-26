@@ -40,7 +40,7 @@ function schreckKarte(k) {
 /* ----- Die Nacht: die Monster wollen ans Feuer ----- */
 let feuerAlarm = -99, flammenUhr = 0;
 const MAUERN = ["palisade","mauer","tor","feuerschale"];
-const ZUG = k => MAUERN.includes(k) || k === "weg";
+const ZUG = k => MAUERN.includes(k) || k === "weg" || k === "beet";
 function greifeMauer(m, d, dt) {
   if ((m.schlag -= dt) > 0) return;
   const a = ART[m.art]; m.schlag = a.takt; m.stoss = .3;
@@ -56,14 +56,32 @@ function greifeFeuer(m, dt) {
   if (t - feuerAlarm > 12) { feuerAlarm = t; rot(); melde(`🔥 ${a.name} greift euer Feuer an!`); }
 }
 // Monster rücken auseinander, statt übereinander zu stehen.
+let raster = new Map(), rasterUhr = -1;
+function nachbarn_(m) {
+  if (MONSTER.length < 60) return MONSTER;
+  if (uhr !== rasterUhr) { rasterUhr = uhr; raster = new Map(); for (const o of MONSTER) { const k = (o.x >> 1) * 1000 + (o.y >> 1); let z = raster.get(k); if (!z) raster.set(k, z = []); z.push(o); } }
+  return raster.get((m.x >> 1) * 1000 + (m.y >> 1)) || [];
+}
 function draenge(m, dt) {
-  for (const o of MONSTER) {
+  for (const o of nachbarn_(m)) {
     if (o === m) continue;
     const dx = m.x - o.x, dy = m.y - o.y, e = Math.hypot(dx, dy), platz = ART[m.art]?.riese || ART[o.art]?.riese ? 1.9 : 1.2;
     if (e > 0 && e < platz) { const nx = m.x + dx / e * dt * .9, ny = m.y + dy / e * dt * .9; if (ART[m.art].flug || !hindernis(dingBei(Math.round(nx), Math.round(ny)))) { m.x = nx; m.y = ny; } }
   }
 }
+// Bei großen Horden: fertig verkleinerte Bilder, ohne Drehen und Schatten.
+const KLEINBILD = {};
+function kleinbild(art, blick) {
+  const key = art + blick; if (KLEINBILD[key]) return KLEINBILD[key];
+  const a = ART[art], k = (a.k || .42), s = MONSTERBILD(a.bild), c = document.createElement("canvas"), f = k * 1.5;
+  c.width = Math.ceil(s.w * f); c.height = Math.ceil(s.h * f); const x = c.getContext("2d");
+  if (blick < 0) { x.translate(c.width, 0); x.scale(-1, 1); }
+  x.drawImage(s.c, 0, 0, c.width, c.height);
+  return KLEINBILD[key] = {c, w:s.w * k, h:s.h * k, ax:s.ax * k, ay:s.ay * k};
+}
+const masse = () => MONSTER.length > 70;
 function maleBiest(m, u, v) {
+  if (masse() && !m.boss) { const s = kleinbild(m.art, m.blick || 1), hopp = Math.abs(Math.sin(t * 6 + m.n)) * 3 + (ART[m.art].flug ? 12 : 0); g.drawImage(s.c, u - ((m.blick || 1) > 0 ? s.ax : s.w - s.ax), v + 6 - s.ay - hopp, s.w, s.h); return; }
   const a = ART[m.art], k = a.k || .42, s = MONSTERBILD(a.bild), stoss = m.stoss > 0 ? Math.sin(m.stoss / .3 * 3.14) : 0;
   oval(u, v + 4, 34 * k * 1.6, 12 * k * 1.6, "#00000066");
   g.save(); g.translate(u + stoss * 9 * (m.blick || 1), v + 6 - (a.flug ? 14 + Math.sin(t * 2.5 + m.n) * 5 : Math.abs(Math.sin(t * 5 * a.v + m.n)) * 3));
@@ -74,11 +92,13 @@ function maleBiest(m, u, v) {
 }
 // Die Augen leuchten auch im Dunkeln.
 function maleGlut() {
+  if (nacht < .1) return;
+  const viele = masse();
   for (const m of MONSTER) {
     if (!erkundet(m.x, m.y)) continue;
     const a = ART[m.art], k = (a.k || .42) * .48 * kam.z, [px, py] = schirm(m.x, m.y), hoch = (a.flug ? 14 : 0) - 6;
     const farbe = a.glut ? "255,200,90" : m.art === "R" || m.art === "E" ? "150,220,255" : m.art === "N" || m.art === "C" ? "170,255,90" : "255,70,55";
-    for (const [x, y] of a.augen || []) { const ox = px + x * k * (m.blick || 1), oy = py + y * k - hoch * kam.z; schein(ox, oy, 9 * kam.z, `rgba(${farbe},${.55 * nacht})`); oval(ox, oy, 1.7 * kam.z, 1.3 * kam.z, `rgba(${farbe},${nacht})`); }
+    for (const [x, y] of a.augen || []) { const ox = px + x * k * (m.blick || 1), oy = py + y * k - hoch * kam.z; if (viele && !m.boss) { g.fillStyle = `rgba(${farbe},${nacht})`; g.fillRect(ox - 1.2, oy - 1, 2.6, 2.2); } else { schein(ox, oy, 9 * kam.z, `rgba(${farbe},${.55 * nacht})`); oval(ox, oy, 1.7 * kam.z, 1.3 * kam.z, `rgba(${farbe},${nacht})`); } }
   }
 }
 
@@ -103,16 +123,18 @@ Object.assign(BAUTEN, {
   wachturm:{name:"Wachturm",bild:"🗼",holz:25,stein:20,dauer:18,g:1,hilfe:"1 Schütze"},
 });
 GEBAEUDE.push("wachturm");
-const istMauer = k => k === "palisade" || k === "mauer" || k === "weg";
+const istMauer = k => k === "palisade" || k === "mauer" || k === "weg" || k === "beet";
 const sofort = k => ZUG(k);
 // Kacheln von Anfang bis Ende, immer Kante an Kante (keine Lücken an Ecken).
 function mauerFelder(p) {
+  if (wahl === "beet") { const liste_ = [], x2 = p.x2 ?? p.x, y2 = p.y2 ?? p.y; for (let j = 0; j <= Math.min(14, Math.abs(y2 - p.y)); j++) for (let i = 0; i <= Math.min(14, Math.abs(x2 - p.x)); i++) liste_.push([p.x + i * Math.sign(x2 - p.x), p.y + j * Math.sign(y2 - p.y)]); return liste_; }
   let x = p.x, y = p.y; const liste = [[x, y]], x2 = p.x2 ?? x, y2 = p.y2 ?? y, dx = Math.abs(x2 - x), dy = Math.abs(y2 - y);
   for (let i = 0, j = 0; i < dx || j < dy;) { if (j >= dy || i < dx && (i + .5) / dx < (j + .5) / dy) { x += Math.sign(x2 - p.x); i++; } else { y += Math.sign(y2 - p.y); j++; } liste.push([x, y]); }
   return liste;
 }
 function mauerPlatz(x, y, k) {
   const d = dingBei(x, y);
+  if (k === "beet") return amRand(x, y) && !gebauterWeg(x, y) && Math.hypot(x - MITTE, y - MITTE) >= 2.2 && (!d || raeumbar(d));
   if (k === "weg") return amRand(x, y) && !gebauterWeg(x, y) && !(x === MITTE && y === MITTE) && (!d || raeumbar(d));
   if (Math.hypot(x - MITTE, y - MITTE) < 2.2 || !amRand(x, y)) return false;
   return !d || raeumbar(d) || d.art !== k && (k === "tor" || k === "feuerschale" || k === "mauer") && (d.art === "palisade" || d.art === "mauer");
@@ -130,7 +152,7 @@ function baueMauer() {
     for (const [x, y] of felder_) { S.pfad[nr(x, y)] = -1; effekt({art:"staub", x, y, g:.4}); }
     const [x, y] = felder_.at(-1); plan = {x, y, x2:x, y2:y, fertig:true}; anzeige(); return sichern();
   }
-  const liste = mauerListe(), alt = [], neu = liste.map(([x, y]) => ({art:wahl, x, y, ruhe:0}));
+  const liste = mauerListe(), alt = [], neu = liste.map(([x, y]) => wahl === "beet" ? {art:"beet", x, y, ruhe:RUHE.beet, menge:VORRAT.beet} : {art:wahl, x, y, ruhe:0});
   for (const d of neu) { const o = dingBei(d.x, d.y); if (o) { alt.push(o); nimm(o); } lege(d); }
   if (sperrtAlles()) { for (const d of neu) nimm(d); alt.forEach(lege); return melde("So wäre jemand eingesperrt. Lass eine Lücke und setze dort ein Tor."); }
   zahle(mauerKosten(neu.length)); ton("bau"); for (const d of neu) { delete S.pfad[nr(d.x, d.y)]; effekt({art:"staub", x:d.x, y:d.y, g:.7}); }

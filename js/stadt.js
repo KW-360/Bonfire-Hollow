@@ -75,8 +75,8 @@ const istHeld = l => !!l.held && !!S.held;
 const heldKlasse = l => istHeld(l) ? S.held.klasse : null;
 const kaempfer = l => ["krieger","jaegerin"].includes(heldKlasse(l));
 const heldStufe = () => 1 + Math.floor(Math.sqrt((S.held?.xp || 0) / 12));
-const heldLeben = l => istHeld(l) ? Math.round(((S.held.klasse === "krieger" ? 220 : 150) + 20 * heldStufe() + 80 * stufeVon("heldleben")) * (1 + .4 * pow("held"))) : 0;
-const heldSchaden = l => istHeld(l) ? (S.held.klasse === "krieger" ? 6 : 4) * (1 + .15 * (heldStufe() - 1)) * (1 + .25 * stufeVon("heldkraft")) * (1 + .4 * pow("held")) : 1;
+const heldLeben = l => istHeld(l) ? Math.round(((S.held.klasse === "krieger" ? 220 : 150) + 20 * heldStufe() + 80 * stufeVon("heldleben")) * (1 + .4 * pow("held")) * (1 + .15 * bonus("held"))) : 0;
+const heldSchaden = l => istHeld(l) ? (1 + .15 * bonus("held")) * (S.held.klasse === "krieger" ? 6 : 4) * (1 + .15 * (heldStufe() - 1)) * (1 + .25 * stufeVon("heldkraft")) * (1 + .4 * pow("held")) : 1;
 const heldTempo = l => istHeld(l) ? (S.held.klasse === "kundschafter" ? 1.4 : 1.05) + .02 * (heldStufe() - 1) : 1;
 function heldErfahrung(n) {
   const vor = heldStufe(); S.held.xp = (S.held.xp || 0) + n;
@@ -107,12 +107,14 @@ function heldFaellt(l) {
 /* ----- Held erstellen ----- */
 let entwurf = null;
 function zeigeHeldWahl() {
-  entwurf = {name:"", klasse:"krieger", haar:HELD_HAAR[0], kleid:HELD_KLEID[0], frisur:0};
+  entwurf = {name:"", modus:"normal", klasse:"krieger", haar:HELD_HAAR[0], kleid:HELD_KLEID[0], frisur:0};
   $("h-namefeld").value = ""; heldKnoepfe(); $("held").showModal();
 }
 function heldKnoepfe() {
   const reihe = (id, liste) => $(id).replaceChildren(...liste);
   const wahlKnopf = (text, feld, wert, stil) => { const b = knopf(text, () => { entwurf[feld] = wert; heldKnoepfe(); }, entwurf[feld] === wert ? "an" : ""); if (stil) b.style.cssText = stil; return b; };
+  reihe("held-modus", Object.entries(MODI).map(([k, v]) => wahlKnopf(v[0], "modus", k)));
+  $("modus-text").textContent = MODI[entwurf.modus][1];
   reihe("held-klasse", Object.entries(KLASSEN).map(([k, v]) => wahlKnopf(`${v.bild} ${v.name}`, "klasse", k)));
   $("held-text").textContent = KLASSEN[entwurf.klasse].text;
   const farbe = (f, feld) => wahlKnopf(entwurf[feld] === f ? "✓" : "", feld, f, `background:${f};width:44px;color:${f === "#e8e4dc" || f === "#e0b95a" ? "#222" : "#fff"}`);
@@ -129,6 +131,7 @@ function maleHeldBild() {
   S.held = vorher; g = g0;
 }
 document.getElementById("h-fertig").onclick = () => {
+  S.modus = entwurf.modus || "normal"; if (S.w && !S.w.aktiv) S.w.in = tagDauer();
   S.held = {...entwurf, name:$("h-namefeld").value.trim().slice(0, 14) || "Robin", xp:0};
   $("held").close(); heldSchritt(0); sichern();
 };

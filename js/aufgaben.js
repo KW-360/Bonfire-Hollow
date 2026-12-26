@@ -17,20 +17,20 @@ function baueHin(art) {
   const gruppe = Object.keys(GRUPPEN).find(g => GRUPPEN[g].includes(art));
   return reiter === gruppe ? {knopf:"b-" + art} : {knopf:[...$("reiter").children].find(b => b.dataset.g === gruppe)};
 }
+const beete = () => S.dinge.filter(d => d.art === "beet").length;
 const AUFGABEN = [
-  {titel:"Schicke jemanden Holz holen", hilfe:"Tippe eine Person an, dann einen Baum.", fertig:() => arbeitet("holz"), zeig:() => schicke("baum")},
-  {titel:"Sorge für Essen", hilfe:"Schicke jemanden zu den Beeren.", fertig:() => arbeitet("essen"), zeig:() => schicke("busch")},
-  {titel:"Bilde einen Bewohner aus", hilfe:"Tippe auf dein Haus. Kostet Essen.", fertig:() => S.leute.length > 3 || wartende() > 0, zeig:() => hausDing?.art === "huette" ? {knopf:"h-neu"} : (d => d && {feld:[d.x + .5, d.y + .5], hoch:110})(S.dinge.find(d => d.art === "huette"))},
-  {titel:"Hole Stein", hilfe:"Schicke jemanden zu den Felsen.", fertig:() => arbeitet("stein") || S.stein >= 30, zeig:() => schicke("fels")},
-  {titel:"Hole Gold", hilfe:"Die glitzernden Felsen sind Gold.", fertig:() => S.gold >= 10 || hat("wachhaus"), zeig:() => arbeitet("gold") ? null : schicke("gold")},
-  {titel:"Teile eine Wache ein", hilfe:"Tippe auf das Wachhaus.", fertig:() => arbeitet("wache"), zeig:() => hausDing?.art === "wachhaus" ? {knopf:"h-wache"} : (d => d && {feld:[d.x + .5, d.y + .5], hoch:150})(S.dinge.find(d => d.art === "wachhaus"))},
-  {titel:"Erobere die erste Ruine", hilfe:"Wachen ins Unbekannte schicken, bis eine Ruine auftaucht. Dann angreifen.", fertig:() => S.dinge.some(d => d.art === "ruine" && d.leer), zeig:() => (d => d && {feld:[d.x + .5, d.y + .5], hoch:110})(S.dinge.find(d => d.art === "ruine" && d.stark === 2 && erkundet(d.x, d.y)))},
+  {titel:"Setze alle an die Arbeit", hilfe:"Tippe rechts auf „Alle einteilen“.", fertig:() => arbeitet("holz") && arbeitet("essen"), zeig:() => ({knopf:"einteilen"})},
+  {titel:"Mehr Leute!", hilfe:"Tippe auf dein Haus und dann auf „Neuer Bewohner“.", fertig:() => S.leute.length > 3 || wartende() > 0, zeig:() => hausDing?.art === "huette" ? {knopf:"h-neu"} : (d => d && {feld:[d.x + .5, d.y + .5], hoch:110})(S.dinge.find(d => d.art === "huette"))},
+  {titel:"Lege ein Feld an", hilfe:"Bauen ➜ Nahrung ➜ Feld, dann über den Boden ziehen.", fertig:() => beete() >= 4, zeig:() => baueHin("beet")},
+  {titel:"Wirb 3 Soldaten an", hilfe:"Unten auf ⚔️ Armee.", fertig:() => (S.armee || []).length >= 3, zeig:() => ({knopf:$("a-schwert") || "d-armee"})},
+  {titel:"Überstehe die erste Nacht", hilfe:"Das Feuer darf nicht ausgehen. Halte Holz bereit.", fertig:() => (S.stat?.wellen || 0) >= 1},
+  {titel:"Kaufe ein Upgrade", hilfe:"Unten auf ⬆️ Upgrades.", fertig:() => Object.values(S.up || {}).some(n => n > 0), zeig:() => ({knopf:"d-upgrades"})},
+  {titel:"Baue ein zweites Haus", hilfe:"Bauen ➜ Wohnen. Jedes Gebäude bringt Licht.", fertig:() => S.dinge.filter(d => d.art === "huette").length >= 2, zeig:() => baueHin("huette")},
+  {titel:"Ziehe eine Mauer", hilfe:"Bauen ➜ Kampf ➜ Palisade, dann ziehen.", fertig:() => S.dinge.filter(d => MAUERLEBEN[d.art]).length >= 6, zeig:() => baueHin("palisade")},
+  {titel:"Erkunde die Dunkelheit", hilfe:"Armee ➜ Marschieren, dann ins Dunkle tippen.", fertig:() => S.dinge.some(d => ORTE.includes(d.art) && d.entdeckt && Math.hypot(d.x - MITTE, d.y - MITTE) > 20), zeig:() => ({knopf:"d-armee"})},
   {titel:"Erreiche die Dorfzeit", hilfe:"Baue 4 Gebäude, dann tippe auf das Lagerfeuer.", fertig:() => epoche() >= 1, zeig:() => hausDing === "feuer" ? {knopf:"h-epoche"} : {feld:[MITTE, MITTE], hoch:120}},
-  {titel:"Vergrößere das Feuer", hilfe:"Tippe auf das Lagerfeuer.", fertig:() => S.stufe >= 2 || !!S.ausbau, zeig:() => hausDing === "feuer" ? {knopf:"h-feuer"} : {feld:[MITTE, MITTE], hoch:120}},
-  {titel:"Breite dich aus", hilfe:"Jedes Gebäude bringt Licht: Baue am Rand weiter.", fertig:() => S.dinge.some(d => GEBAEUDE.includes(d.art) && !ORTE.includes(d.art) && Math.hypot(d.x - MITTE, d.y - MITTE) > 8)},
-  {titel:"Kaufe ein Upgrade", hilfe:"Unten auf ⬆️ Upgrades.", fertig:() => Object.values(S.up || {}).some(n => n > 0)},
-  {titel:"Wachse auf 12 Bewohner", hilfe:"Baue Häuser und sorge für Essen.", fertig:() => S.leute.length >= 12},
-  {titel:"Entfache das Freudenfeuer", hilfe:"Feuer auf Stufe 4.", fertig:() => S.stufe >= 4},
+  {titel:"Besiege einen Boss", hilfe:"Unten auf 👹 Horde ➜ Bosswelle rufen.", fertig:() => meilen() >= 1, zeig:() => ({knopf:$("w-boss") || "d-welle"})},
+  {titel:"Wachse auf 30 Bewohner", hilfe:"Häuser bauen, ausbauen, Leute ausbilden.", fertig:() => S.leute.length >= 30},
 ];
 function warnungText() {
   if (S.glut < 30 && S.holz < 1) return "⚠️ Das Feuer erlischt! Hole Holz.";
@@ -40,6 +40,7 @@ function warnungText() {
   return "";
 }
 function zeigeAufgabe() {
+  if (S.aufgabeV !== 2) { S.aufgabeV = 2; S.aufgabe = 0; }
   while (AUFGABEN[S.aufgabe || 0]?.fertig()) { S.aufgabe = (S.aufgabe || 0) + 1; melde("✅ Geschafft!"); }
   const a = AUFGABEN[S.aufgabe || 0];
   setze$("auf-nr", a ? `AUFGABE ${(S.aufgabe || 0) + 1} VON ${AUFGABEN.length}` : "GESCHAFFT");

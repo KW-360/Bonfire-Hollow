@@ -436,12 +436,12 @@ function maleGetier() {
 
 /* ---------- Tag, Nacht und Licht ---------- */
 const nachtWert = () => 0;       // Für die Bewohner ist immer Arbeitszeit; dunkel ist es nur fürs Auge.
-let dunkelheit = .62;
+let dunkelheit = 0;
 const mischfarbe = (a, b, k) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k))})`;
 function maleLicht() {
   const fx = W / licht.width, fy = H / licht.height;
   lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = "source-over";
-  lg.fillStyle = mischfarbe([160,172,146], [20,23,52], nacht); lg.fillRect(0, 0, licht.width, licht.height);
+  lg.fillStyle = mischfarbe([255,250,238], [13,15,38], nacht); lg.fillRect(0, 0, licht.width, licht.height);
   lg.globalCompositeOperation = "lighten";
   const fleck = (x, y, r, innen, aussen) => {
     const [px, py] = schirm(x, y), R = (r + 1.4) * HB * Math.SQRT2 * kam.z;
@@ -450,7 +450,7 @@ function maleLicht() {
     v.addColorStop(0, innen); v.addColorStop(Math.max(0, (r - 1) / (r + 1.4)), aussen); v.addColorStop(1, "rgba(0,0,0,0)");
     lg.fillStyle = v; lg.beginPath(); lg.arc(0, 0, R, 0, 7); lg.fill();
   };
-  const innen = mischfarbe([255,255,255], [255,232,196], nacht), aussen = mischfarbe([255,255,255], [150,104,100], nacht);
+  const innen = mischfarbe([255,255,255], [255,228,188], nacht), aussen = mischfarbe([255,255,255], [118,76,80], nacht);
   fleck(MITTE, MITTE, radius() + Math.sin(t * 7) * .08, innen, aussen);
   const sicht = (x, y) => { const [a, b] = schirm(x, y); return a > -300 && a < W + 300 && b > -300 && b < H + 300; };
   for (const d of LICHTER) if (sicht(d.x, d.y)) fleck(d.x, d.y, d.r, innen, aussen);
@@ -461,7 +461,7 @@ function maleLicht() {
 function schein(px, py, r, farbe) { g.fillStyle = rund(px, py, r, farbe, "rgba(0,0,0,0)"); g.fillRect(px - r, py - r, 2 * r, 2 * r); }
 
 function zeichne(jetzt) {
-  t = uhr = jetzt; dunkelheit += ((imAlarm() ? .9 : .62) - dunkelheit) * .02; nacht = dunkelheit;
+  t = uhr = jetzt; dunkelheit += ((imAlarm() ? 1 : S.w && S.w.in < 30 ? .5 * (1 - S.w.in / 30) : 0) - dunkelheit) * .025; nacht = dunkelheit;
   if (!LICHTER.length) lichtNeu();
   if (bodenSaat !== S.saat) neuerBoden();
   g.setTransform(DPR, 0, 0, DPR, 0, 0);

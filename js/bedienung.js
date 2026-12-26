@@ -1,5 +1,6 @@
 "use strict";
 let alt = 0, seitSichern = 0, kartenUhr = 1;
+const haelt = () => ["info","held","power","modus","ende"].some(id => document.getElementById(id).open);
 /* ---------- Bedienung ---------- */
 const $ = id => document.getElementById(id);
 let meldungWeg;
@@ -200,10 +201,11 @@ function anzeige() {
   $("leute").textContent = `${S.leute.length}/${betten()}`; $("glut").textContent = Math.round(Math.min(100, S.glut)) + " %";
   const ohne = freie().length, offen = !!gewaehlt || !$("haus").hidden;
   zeigeMenue();
+  $("einteilen").hidden = !!(S.start || offen || wahl || menue);
   setze$("frei", `💤<small>${ohne} frei</small>`); $("frei").hidden = !ohne || offen;
   const z = (S.zeit || 0) % 290, rest = Math.max(0, Math.ceil(150 - z)), tag = Math.floor((S.zeit || 0) / 290) + 1;
   const w = welle(), rest_ = Math.max(0, Math.ceil(w.in));
-  setze$("uhr", w.aktiv ? `⚔️ ${w.aktiv.boss ? "Bosswelle " + w.aktiv.boss : "Welle " + w.nr} <small>${w.aktiv.rest + MONSTER.filter(m => !m.raub).length} Gegner</small>` : `👹 Welle ${w.nr + 1} <small>in ${Math.floor(rest_ / 60)}:${String(rest_ % 60).padStart(2, "0")}</small>`);
+  setze$("uhr", w.aktiv ? `🌙 ${w.aktiv.boss ? "Bosswelle " + w.aktiv.boss : "Nacht " + w.nr} <small>${w.aktiv.rest + MONSTER.filter(m => !m.raub).length} Gegner</small>` : `☀️ Tag ${w.nr + 1} <small>Nacht in ${Math.floor(rest_ / 60)}:${String(rest_ % 60).padStart(2, "0")}</small>`);
   if (!$("baumenue").hidden) for (const k of GRUPPEN[reiter]) $("b-" + k).style.opacity = kann(k) ? 1 : .5;
   zeigeAuswahl(); zeigeHaus(); zeigeAufgabe();
 }
@@ -381,7 +383,7 @@ $("essen-knopf").onclick = () => melde(essenText());
 $("weiter").onclick = () => $("info").close();
 $("neu").onclick = () => {
   if (!confirm("Wirklich neu beginnen? Dein Spielstand wird gelöscht.")) return;
-  neuesSpiel(); schliesseBlaetter(); gewaehlte = []; gewaehlt = null; $("auswahl").hidden = true; sichern(); anzeige(); startText(); $("info").close();
+  neuesSpiel(); schliesseBlaetter(); gewaehlte = []; gewaehlt = null; $("auswahl").hidden = true; menue = null; sichern(); anzeige(); startText(); $("info").close();
 };
 
 /* ---------- Ablauf ---------- */
@@ -389,11 +391,13 @@ function bild(ms) {
   const dt = Math.min(.1, (ms - alt) / 1000 || 0); alt = ms; uhr = ms / 1000;
   if (!S.held && !$("info").open && !$("held").open) zeigeHeldWahl();
   maleHeldBild();
-  if (S.wahlen > 0 && !S.start && !$("info").open && !$("held").open && !$("power").open) zeigePower();
-  if (!$("info").open && !$("held").open && !$("power").open && !S.start) { schritt(dt); seitSichern += dt; }
+  if (S.wahlen > 0 && !S.start && !haelt()) zeigePower();
+  if (S.ende && !$("ende").open) zeigeEnde();
+  if (!S.modus && S.held && !haelt() && !S.ende) $("modus").showModal();
+  if (!haelt() && !S.start && !S.ende) { schritt(dt); seitSichern += dt; }
   if ((kartenUhr += dt) > .4) { kartenUhr = 0; maleKarte(); }
   if (seitSichern > 10) { seitSichern = 0; sichern(); }
-  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleZeiger(); } anzeige(); startText(); zeichneInnen();
+  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleZeiger(); } anzeige(); startText(); zeichneInnen(); neuSchritt();
   requestAnimationFrame(bild);
 }
 addEventListener("resize", groesse);
@@ -402,6 +406,11 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { sic
 const laufKnopf = () => $("laufen").textContent = weiterlaufen ? "⏳ Läuft weiter: an" : "⏳ Läuft weiter: aus";
 $("laufen").onclick = () => { weiterlaufen = !weiterlaufen; try { localStorage.setItem("bonfire-hollow-weiter", weiterlaufen ? "1" : "0"); } catch {} laufKnopf(); };
 laufKnopf();
+$("einteilen").onclick = () => einteilen();
+$("neu-zeig").onclick = neuZeigen; $("neu-ok").onclick = neuFertig;
+$("ende-neu").onclick = neueRunde;
+for (const id of ["modus","ende","power"]) $(id).addEventListener("cancel", e => e.preventDefault());
+$("modus-karten").replaceChildren(...Object.entries(MODI).map(([k, [name, text]]) => knopf(`${name}<small>${text}</small>`, () => { S.modus = k; if (!S.w?.aktiv && S.w) S.w.in = tagDauer(); $("modus").close(); sichern(); })));
 LANDNAMEN.forEach((name, k) => $("startland").append(knopf(name, () => springeZu(k))));
 const bekannt = laden();
 ergaenze(); neueDaecher(); veredleAlle(); nachholen(); lichtNeu();

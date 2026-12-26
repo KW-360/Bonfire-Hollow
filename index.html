@@ -125,6 +125,22 @@ button.boss{background:#8a2a22;font-weight:700}
 #power-karten button{flex:1 1 150px;padding:14px 8px}
 #power-karten span{display:block;font-size:40px}
 body.start #dock{display:none}
+#einteilen{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 100px);z-index:2;height:52px;font-size:15px;padding:0 14px}
+#einteilen[hidden],#neu-kasten[hidden]{display:none}
+#frei{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 162px)!important}
+#neu-kasten{position:fixed;left:50%;transform:translateX(-50%);top:96px;z-index:4;display:flex;gap:10px;align-items:center;width:max-content;max-width:min(620px,94vw);border:2px solid #ffd36a!important}
+#neu-kasten button{flex:none}
+.blink{animation:blink .8s infinite alternate!important;outline:3px solid #ffd36a}
+@keyframes blink{from{box-shadow:0 0 2px 0 #ffd36a}to{box-shadow:0 0 22px 8px #ffd36a;filter:brightness(1.5)}}
+#modus-karten,#ende-boni{display:flex;gap:10px;flex-wrap:wrap}
+#modus-karten button{flex:1 1 200px;padding:16px 10px;font-size:20px;height:auto}
+#modus-karten small{display:block;font-size:13px;margin-top:6px}
+#ende-zahlen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+#ende-zahlen b{display:block;font-size:26px;color:#ffd36a}
+#ende-boni button{flex:1 1 140px;height:auto;padding:8px}
+#ende-boni span{display:block;font-size:26px}
+#ende-boni b,#ende-boni small{display:block}
+#ende,#modus{max-width:min(640px,96vw)}
 </style>
 </head>
 <body>
@@ -148,6 +164,8 @@ body.start #dock{display:none}
 <div id="meldung" class="tafel" role="status"></div>
 <button id="frei" class="rund"></button>
 <div id="dock"></div>
+<button id="einteilen" class="tafel">👥 Alle einteilen</button>
+<div id="neu-kasten" class="tafel" hidden><span id="neu-text"></span><button id="neu-zeig" class="an">Zeig mir</button><button id="neu-ok" aria-label="Schließen">✕</button></div>
 <div id="blatt" class="tafel blatt" hidden><div class="kopf"><b id="m-titel"></b><button id="m-zu" aria-label="Schließen">✕</button></div><div id="m-text" class="klein"></div><div id="m-kopf"></div><div id="m-liste"></div></div>
 <div id="baumenue" class="tafel blatt" hidden><div class="reihe" id="reiter" style="margin-top:0"></div><div class="reihe" id="karten"></div></div>
 <div id="haus" class="tafel blatt" hidden>
@@ -184,19 +202,22 @@ body.start #dock{display:none}
   <h1>Dein Held</h1>
   <canvas id="held-bild" width="240" height="260"></canvas>
   <input id="h-namefeld" maxlength="14" placeholder="Name (z. B. Robin)" autocomplete="off">
+  <div class="reihe" id="held-modus"></div><div id="modus-text" class="klein"></div>
   <div class="reihe" id="held-klasse"></div><div id="held-text" class="klein"></div>
   <div class="klein">Haare</div><div class="reihe" id="held-haar"></div><div class="reihe" id="held-frisur"></div>
   <div class="klein">Kleidung</div><div class="reihe" id="held-kleid"></div>
   <div class="gruppe"><button id="h-fertig" class="an" style="width:100%">Los geht's</button></div>
 </dialog>
 <dialog id="power"><h1>Wähle ein Power-up</h1><div id="power-karten"></div></dialog>
+<dialog id="modus"><h1>Wie willst du spielen?</h1><div id="modus-karten"></div></dialog>
+<dialog id="ende"><h1 id="ende-titel"></h1><div id="ende-zahlen"></div><p id="ende-funken"></p><div id="ende-boni"></div><button id="ende-neu" class="an" style="width:100%;margin-top:12px">Neue Runde</button></dialog>
 <dialog id="info">
   <h1>Bonfire Hollow</h1>
   <p>Dein Feuer ist das Herz der Senke. Nur in seinem Licht kann gearbeitet und gebaut werden.</p>
   <p><b>Leute schicken:</b> Person antippen, dann Baum, Fels, Beeren, Gold oder Tier.</p>
   <p><b>Bauen:</b> Unten ein Gebäude wählen, verschieben, mit ✓ bestätigen.</p>
   <p><b>Lager:</b> Steht ein Holzlager, Speicher oder Erzlager, bringen die Leute alles dorthin. Tippe darauf, um es einzusammeln.</p>
-  <p><b>Es ist immer Nacht.</b> Horden greifen das Feuer an. Unter <b>👹 Horde</b> rufst du Bosswellen und schaltest Neues frei. Unter <b>⚔️ Armee</b> befehligst du Soldaten.</p>
+  <p>Nach jedem <b>Tag</b> kommt die <b>Nacht</b> mit einer Horde. Unter <b>👹 Horde</b> rufst du Bosswellen und schaltest Neues frei. Unter <b>⚔️ Armee</b> befehligst du Soldaten.</p>
   <p><b>Zeitalter:</b> Am Lagerfeuer. Jedes bringt neue Gebäude. <b>Höhlen</b> (schwarz auf der Karte) erforschen Wachen.</p>
   <p><b>Nebel:</b> Wachen ins Dunkle der Karte schicken, um Dörfer, Nester und mehr zu finden.</p>
   <p><b>Das Feuer</b> ist euer Herz: Die Monster wollen es löschen. <b>Mauern</b> (unten bei Kampf) halten sie auf. <b>Arbeitsgebäude</b> brauchen Leute.</p>
@@ -221,6 +242,7 @@ body.start #dock{display:none}
 <script src="js/herz.js"></script>
 <script src="js/stadt.js"></script>
 <script src="js/chaos.js"></script>
+<script src="js/runde.js"></script>
 <script src="js/armee.js"></script>
 <script src="js/klang.js"></script>
 <script src="js/textur.js"></script>
