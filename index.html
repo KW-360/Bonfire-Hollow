@@ -37,6 +37,9 @@ dialog{background:#1b1512;color:inherit;border:1px solid #a4521c;border-radius:1
 dialog::backdrop{background:#000a}
 dialog h1{margin:0 0 8px;font-size:1.6rem;color:#ffb25c}
 dialog .gruppe{margin-top:16px}
+#innen{max-width:min(420px,94vw);padding:14px}
+#i-bild{position:static;width:100%;height:auto;aspect-ratio:6/5;background:#86b84c;border-radius:10px;margin:8px 0}
+.bau{padding:5px 9px}
 </style>
 </head>
 <body>
@@ -61,14 +64,22 @@ dialog .gruppe{margin-top:16px}
   <div class="balken">🍓<span><i id="a-hunger"></i></span></div>
   <div class="balken">💧<span><i id="a-durst"></i></span></div>
   <div class="balken">💤<span><i id="a-wach"></i></span></div>
+  <div class="balken">🚽<span><i id="a-blase"></i></span></div>
   <button id="a-frei">Selbst weitermachen</button>
   <div class="klein">Tippe auf ein Ziel, um einen Befehl zu geben.</div>
 </div>
+<dialog id="innen">
+  <div class="kopf"><b id="i-name"></b><button id="i-zu" aria-label="Schließen">✕</button></div>
+  <canvas id="i-bild" width="720" height="600"></canvas>
+  <div id="i-text" class="klein"></div>
+  <div class="gruppe"><button id="i-ausbau" class="an"></button></div>
+</dialog>
 <dialog id="info">
   <h1>Bonfire Hollow</h1>
   <p>Dein Feuer ist das Herz der Senke. Nur in seinem Licht kann gearbeitet und gebaut werden.</p>
   <p>Teile mit <b>+</b> und <b>−</b> die Arbeit ein. Wer frei ist, baut an deinen Baustellen.</p>
   <p>Niemand läuft durch Häuser oder Bäume. Wo viel gelaufen wird, entstehen Pfade, und gebaute Wege machen schneller.</p>
+  <p>Tippe auf ein Gebäude, um hineinzuschauen. Häuser kannst du dort ausbauen.</p>
   <p>Alle essen, trinken und schlafen von selbst. Tippe jemanden an und dann ein Ziel, um selbst Befehle zu geben.</p>
   <p>Karte mit einem Finger schieben, mit zwei Fingern zoomen.</p>
   <div class="gruppe"><button id="weiter" class="an">Weiter</button><button id="neu">Neu beginnen</button></div>
@@ -76,6 +87,7 @@ dialog .gruppe{margin-top:16px}
 <script src="assets.js"></script>
 <script src="js/logik.js"></script>
 <script src="js/grafik.js"></script>
+<script src="js/gebaeude.js"></script>
 <script src="js/bedienung.js"></script>
 </body>
 </html>
