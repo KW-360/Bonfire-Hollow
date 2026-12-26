@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bonfire Hollow">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Bonfire Hollow</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#07080d;color:#f6ead6;font:16px/1.35 -apple-system,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.tafel{position:fixed;background:#1b1512e6;border:1px solid #6b4a2b;border-radius:14px;box-shadow:0 4px 18px #0008}
+button{font:inherit;color:inherit;background:#3a2a1f;border:1px solid #7a5533;border-radius:10px;min-height:44px;min-width:44px;padding:6px 12px;cursor:pointer;touch-action:manipulation}
+button:active:not(:disabled){transform:scale(.96)}
+button:disabled{opacity:.4}
+button.an{background:#a4521c;border-color:#ffb25c}
+#oben{top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:18px;padding:10px 18px;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+#ziel{top:calc(max(10px,env(safe-area-inset-top)) + 56px);left:50%;transform:translateX(-50%);padding:6px 14px;font-size:14px;text-align:center;width:max-content;max-width:92vw}
+#unten{left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;padding:10px 12px;width:max-content;max-width:96vw}
+.gruppe{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.beruf{display:flex;align-items:center;gap:6px}
+.beruf b{min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
+.bau small{display:block;font-size:12px;opacity:.8}
+#meldung{left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 100px);transform:translateX(-50%);padding:8px 16px;width:max-content;max-width:92vw;text-align:center;pointer-events:none;transition:opacity .4s;opacity:0}
+#berufe{column-gap:28px}
+dialog{background:#1b1512;color:inherit;border:1px solid #a4521c;border-radius:16px;padding:20px;max-width:min(440px,92vw)}
+dialog::backdrop{background:#000a}
+dialog h1{margin:0 0 8px;font-size:1.6rem;color:#ffb25c}
+dialog .gruppe{margin-top:16px}
+</style>
+</head>
+<body>
+<canvas id="feld" aria-label="Spielfeld"></canvas>
+<div id="oben" class="tafel">
+  <span title="Holz">🪵 <span id="holz"></span></span>
+  <span title="Essen">🍓 <span id="essen"></span></span>
+  <span title="Stein">🪨 <span id="stein"></span></span>
+  <span title="Bewohner und Schlafplätze">🧑 <span id="leute"></span></span>
+  <span title="Glut des Feuers">🔥 <span id="glut"></span></span>
+</div>
+<div id="ziel" class="tafel"></div>
+<div id="meldung" class="tafel" role="status"></div>
+<div id="unten" class="tafel">
+  <div class="gruppe" id="berufe"></div>
+  <div class="gruppe" id="bauten"><button id="menue" aria-label="Menü" style="order:9">☰</button></div>
+</div>
+<dialog id="info">
+  <h1>Bonfire Hollow</h1>
+  <p>Dein Feuer ist das Herz der Senke. Nur in seinem Licht kann gearbeitet und gebaut werden.</p>
+  <p>Teile mit <b>+</b> und <b>−</b> die Arbeit ein. Das Feuer holt sich selbst Holz aus dem Lager. Mit freien Schlafplätzen und genug Essen kommen neue Bewohner.</p>
+  <p>Karte mit einem Finger schieben, mit zwei Fingern zoomen.</p>
+  <div class="gruppe"><button id="weiter" class="an">Weiter</button><button id="neu">Neu beginnen</button></div>
+</dialog>
+<script>
+"use strict";
+const N = 41, MITTE = 20, T = 48, KEY = "bonfire-hollow-v1";
+const NAMEN = ["Ada","Bruno","Cleo","Dario","Elin","Falk","Greta","Hugo","Ilka","Jonte","Kira","Lasse","Mila","Nils","Oda","Piet","Runa","Sven","Tilda","Ulf","Vera","Wim","Yara","Zeno"];
+const BERUFE = {holz:{name:"Holz",bild:"🪵",ziel:"baum"}, essen:{name:"Essen",bild:"🍓",ziel:"busch"}, stein:{name:"Stein",bild:"🪨",ziel:"fels"}};
+const BAUTEN = {
+  huette:{name:"Hütte",bild:"🛖",holz:25,stein:5,hilfe:"2 Schlafplätze"},
+  beet:{name:"Beet",bild:"🌱",holz:15,stein:0,hilfe:"Essen wächst nach"},
+  fackel:{name:"Fackel",bild:"🕯️",holz:10,stein:2,hilfe:"mehr Licht"},
+};
+const FEUER = [null, {r:5.5}, {r:8,holz:60,stein:25}, {r:11,holz:120,stein:70}, {r:15,holz:220,stein:150}];
+const RUHE = {baum:45, busch:25, fels:60, beet:14};   // Sekunden bis zum Nachwachsen
+
+let S, wahl = null, alt = 0, seitSichern = 0;
+
+function zufall(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+
+function neuesSpiel() {
+  const z = zufall(1 + Math.floor(Math.random() * 1e9)), dinge = [];
+  const frei = (x, y) => Math.hypot(x - MITTE, y - MITTE) > 1.8 && !dinge.some(d => d.x === x && d.y === y);
+  const setze = (art, x, y) => { if (x >= 0 && y >= 0 && x < N && y < N && frei(x, y)) dinge.push({art, x, y, ruhe:0}); };
+  // Ein sicherer Start direkt am Feuer, danach Streuung in der Dunkelheit.
+  [[-4,-1],[-3,-3],[-4,1],[-2,-4]].forEach(([x,y]) => setze("baum", MITTE+x, MITTE+y));
+  [[3,-2],[4,0],[3,2]].forEach(([x,y]) => setze("busch", MITTE+x, MITTE+y));
+  [[1,4],[-1,4]].forEach(([x,y]) => setze("fels", MITTE+x, MITTE+y));
+  for (const [art, n] of [["baum",230],["busch",70],["fels",70]])
+    for (let i = 0; i < n; i++) setze(art, Math.floor(z()*N), Math.floor(z()*N));
+  S = {holz:20, essen:20, stein:0, glut:80, stufe:1, dinge, leute:[], zuzug:0, saat:Math.floor(z()*1e9)};
+  for (let i = 0; i < 3; i++) neuerBewohner(MITTE + (i - 1), MITTE + 1.3, ["holz","essen",null][i]);
+}
+
+function neuerBewohner(x, y, beruf = null) {
+  const name = NAMEN.find(n => !S.leute.some(l => l.name === n)) || "Gast " + (S.leute.length + 1);
+  S.leute.push({name, x, y, beruf, ziel:null, zeit:0, last:false, farbe:(S.leute.length * 67 + 10) % 360});
+  return name;
+}
+
+const betten = () => 4 + 2 * S.dinge.filter(d => d.art === "huette").length;
+const radius = () => 2.5 + (FEUER[S.stufe].r - 2.5) * Math.min(1, S.glut / 40);
+const imLicht = (x, y) => Math.hypot(x - MITTE, y - MITTE) <= radius() ||
+  S.dinge.some(d => d.art === "fackel" && Math.hypot(x - d.x, y - d.y) <= 3);
+const belegt = (x, y) => (x === MITTE && y === MITTE) || S.dinge.some(d => d.x === x && d.y === y);
+
+function sucheZiel(l) {
+  const art = BERUFE[l.beruf].ziel;
+  let best = null, weit = Infinity;
+  for (const d of S.dinge) {
+    if (d.ruhe > 0 || !(d.art === art || (art === "busch" && d.art === "beet")) || !imLicht(d.x, d.y)) continue;
+    if (S.leute.some(a => a !== l && a.beruf === l.beruf && a.ziel && a.ziel.x === d.x && a.ziel.y === d.y)) continue;
+    const e = Math.hypot(d.x - l.x, d.y - l.y);
+    if (e < weit) { weit = e; best = d; }
+  }
+  return best;
+}
+
+function gehe(l, x, y, dt, tempo) {
+  const dx = x - l.x, dy = y - l.y, e = Math.hypot(dx, dy);
+  if (e <= tempo * dt) { l.x = x; l.y = y; return true; }
+  l.x += dx / e * tempo * dt; l.y += dy / e * tempo * dt;
+  return false;
+}
+
+function schritt(dt) {
+  // Feuer: brennt herunter und holt sich Holz aus dem Lager.
+  S.glut = Math.max(0, S.glut - dt * (0.5 + 0.25 * S.stufe));
+  while (S.glut <= 60 && S.holz >= 1) { S.holz -= 1; S.glut += 8; }
+  S.essen = Math.max(0, S.essen - S.leute.length * dt / 30);
+  for (const d of S.dinge) if (d.ruhe > 0) d.ruhe -= dt;
+
+  const tempo = S.essen > 0 ? 2.2 : 1.1;
+  S.leute.forEach((l, i) => {
+    if (l.last) {                       // Ladung zum Feuer bringen
+      if (gehe(l, MITTE + Math.cos(i) * .9, MITTE + Math.sin(i) * .9, dt, tempo)) {
+        S[l.last] += l.last === "stein" ? 3 : 5; l.last = false;
+      }
+      return;
+    }
+    if (!l.beruf) { l.ziel = null; gehe(l, MITTE + Math.cos(i * 2.4) * 1.5, MITTE + Math.sin(i * 2.4) * 1.5, dt, tempo); return; }
+    let d = l.ziel && S.dinge.find(d => d.x === l.ziel.x && d.y === l.ziel.y);
+    if (!d || d.ruhe > 0 || !imLicht(d.x, d.y)) {
+      d = sucheZiel(l); l.ziel = d ? {x:d.x, y:d.y} : null; l.zeit = 0;
+    }
+    if (!d) { gehe(l, MITTE + Math.cos(i * 2.4) * 1.5, MITTE + Math.sin(i * 2.4) * 1.5, dt, tempo); return; }
+    if (!gehe(l, d.x + .55, d.y + .2, dt, tempo)) return;
+    l.zeit += dt * (S.essen > 0 ? 1 : .5);
+    if (l.zeit >= 3) { d.ruhe = RUHE[d.art]; l.last = l.beruf; l.ziel = null; l.zeit = 0; }
+  });
+
+  // Zuzug: freies Bett, genug Essen, kräftiges Feuer.
+  if (S.leute.length < betten() && S.essen >= 10 && S.glut >= 40) {
+    S.zuzug += dt;
+    if (S.zuzug >= 35) {
+      S.zuzug = 0;
+      const w = Math.random() * 2 * Math.PI, r = radius() + 1;
+      melde(neuerBewohner(MITTE + Math.cos(w) * r, MITTE + Math.sin(w) * r) + " hat dein Feuer gesehen und bleibt.");
+    }
+  } else S.zuzug = 0;
+}
+
+/* ---------- Speichern ---------- */
+function sichern() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+function laden() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.dinge) && Array.isArray(d.leute)) { S = d; return true; }
+  } catch {}
+  neuesSpiel(); return false;
+}
+
+/* ---------- Zeichnen ---------- */
+const canvas = document.getElementById("feld"), g = canvas.getContext("2d");
+const dunkel = document.createElement("canvas"), dg = dunkel.getContext("2d");
+const kam = {x:(MITTE + .5) * T, y:(MITTE + .5) * T, z:1.25};
+let W = 0, H = 0, DPR = 1;
+function groesse() {
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  for (const c of [canvas, dunkel]) { c.width = W * DPR; c.height = H * DPR; }
+  if (W < 600) kam.z = Math.min(kam.z, .9);
+}
+const schirm = (x, y) => [(x * T + T/2 - kam.x) * kam.z + W/2, (y * T + T/2 - kam.y) * kam.z + H/2];
+const welt = (px, py) => [((px - W/2) / kam.z + kam.x) / T - .5, ((py - H/2) / kam.z + kam.y) / T - .5];
+
+function kreis(x, y, r, farbe) { g.fillStyle = farbe; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function vieleck(farbe, ...p) { g.fillStyle = farbe; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i+1]); g.fill(); }
+
+const MALE = {
+  baum(d) {
+    if (d.ruhe > 0) { kreis(0, 8, 7, "#6b4a2b"); kreis(0, 7, 4, "#a57a4b"); return; }
+    kreis(4, 8, 17, "#0004"); kreis(0, 0, 18, "#25502f"); kreis(-5, -5, 12, "#31683a"); kreis(-7, -8, 6, "#428049");
+  },
+  busch(d) {
+    kreis(0, 4, 13, "#356b33"); kreis(-6, 0, 8, "#41813b");
+    if (d.ruhe <= 0) for (const [x,y] of [[-6,2],[4,-1],[6,8],[-2,10]]) kreis(x, y, 3.2, "#e2455b");
+  },
+  fels(d) {
+    vieleck(d.ruhe > 0 ? "#565a60" : "#8b9099", -17,12, -10,-9, 4,-14, 17,0, 13,13);
+    if (d.ruhe <= 0) vieleck("#aeb4bd", -10,-9, 4,-14, 3,0);
+  },
+  beet(d) {
+    g.fillStyle = "#4b3020"; g.fillRect(-19, -19, 38, 38);
+    for (let x = -12; x <= 12; x += 12) for (let y = -12; y <= 12; y += 12)
+      d.ruhe > 0 ? kreis(x, y, 2, "#7fae52") : kreis(x, y, 4.5, "#d9c24a");
+  },
+  huette() {
+    kreis(5, 8, 20, "#0004");
+    g.fillStyle = "#8a6441"; g.fillRect(-18, -4, 36, 24);
+    vieleck("#c29a52", -23,-2, 0,-24, 23,-2); vieleck("#a37e3e", 0,-24, 23,-2, 0,-2);
+    g.fillStyle = "#3a2415"; g.fillRect(-5, 5, 10, 15);
+  },
+  fackel(d, t) {
+    g.fillStyle = "#7a5533"; g.fillRect(-3, -4, 6, 22);
+    kreis(0, -8, 7 + Math.sin(t * 9 + d.x) * 1.5, "#ff8c2b"); kreis(0, -7, 3.5, "#ffe08a");
+  },
+};
+
+function maleFeuer(t) {
+  const k = (.7 + .2 * S.stufe) * (.35 + .65 * Math.min(1, S.glut / 60));
+  for (let i = 0; i < 8; i++) kreis(Math.cos(i * .785) * 19, Math.sin(i * .785) * 13 + 8, 5, "#6d717a");
+  g.lineWidth = 7; g.lineCap = "round"; g.strokeStyle = "#5c3a22";
+  g.beginPath(); g.moveTo(-14, 12); g.lineTo(14, 2); g.moveTo(14, 12); g.lineTo(-14, 2); g.stroke();
+  if (S.glut <= 0) { kreis(0, 6, 5, "#a3341c"); return; }
+  for (const [farbe, b, h, v] of [["#e8541e",16,38,7],["#ff9a2e",11,28,9],["#ffe38a",6,16,11]]) {
+    const w = Math.sin(t * v) * 3, hoch = (h + Math.sin(t * v * 1.7) * 3) * k;
+    g.fillStyle = farbe; g.beginPath(); g.moveTo(-b * k, 6);
+    g.quadraticCurveTo(-b * k, -hoch * .4, w, -hoch);
+    g.quadraticCurveTo(b * k, -hoch * .4, b * k, 6);
+    g.quadraticCurveTo(0, 14, -b * k, 6); g.fill();
+  }
+}
+
+function zeichne(t) {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = "#07080d"; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(W/2, H/2); g.scale(kam.z, kam.z); g.translate(-kam.x, -kam.y);
+  g.fillStyle = "#33502c"; g.fillRect(0, 0, N * T, N * T);
+  g.fillStyle = "#3a5a31";
+  for (let y = 0; y < N; y++) for (let x = y % 2; x < N; x += 2) g.fillRect(x * T, y * T, T, T);
+  kreis((MITTE + .5) * T, (MITTE + .5) * T, T * 1.7, "#6e5a3c");
+
+  const dinge = [...S.dinge, {art:"feuer", x:MITTE, y:MITTE}, ...S.leute.map(l => ({art:"mensch", x:l.x, y:l.y, l}))];
+  dinge.sort((a, b) => a.y - b.y);
+  for (const d of dinge) {
+    g.save(); g.translate(d.x * T + T/2, d.y * T + T/2);
+    if (d.art === "feuer") maleFeuer(t);
+    else if (d.art === "mensch") {
+      const l = d.l, wippe = l.ziel && l.zeit > 0 ? Math.abs(Math.sin(t * 8)) * 4 : 0;
+      kreis(0, 12, 8, "#0005");
+      vieleck(`hsl(${l.farbe} 60% 55%)`, -8,12, -5,-3 - wippe, 5,-3 - wippe, 8,12);
+      kreis(0, -8 - wippe, 6.5, "#f0c49a");
+      if (l.last) { g.font = "15px system-ui"; g.textAlign = "center"; g.fillText(BERUFE[l.last].bild, 0, -20); }
+    } else MALE[d.art](d, t);
+    g.restore();
+  }
+  g.restore();
+
+  // Dunkelheit: eine Decke, in die jede Lichtquelle ein weiches Loch schneidet.
+  dg.setTransform(DPR, 0, 0, DPR, 0, 0);
+  dg.globalCompositeOperation = "source-over";
+  dg.clearRect(0, 0, W, H); dg.fillStyle = "rgba(6,8,18,.9)"; dg.fillRect(0, 0, W, H);
+  dg.globalCompositeOperation = "destination-out";
+  const loch = (x, y, r) => {
+    const [px, py] = schirm(x, y), R = (r + 1) * T * kam.z;
+    const v = dg.createRadialGradient(px, py, 0, px, py, R);
+    v.addColorStop(0, "#000"); v.addColorStop(Math.max(0, (r - .7) / (r + 1)), "#000f"); v.addColorStop(1, "#0000");
+    dg.fillStyle = v; dg.beginPath(); dg.arc(px, py, R, 0, 7); dg.fill();
+  };
+  loch(MITTE, MITTE, radius() + Math.sin(t * 7) * .06);
+  for (const d of S.dinge) if (d.art === "fackel") loch(d.x, d.y, 3);
+  g.drawImage(dunkel, 0, 0, W, H);
+
+  if (wahl) {                            // Bauplätze im Licht markieren
+    const [ax, ay] = welt(0, 0), [bx, by] = welt(W, H), k = T * kam.z * .8;
+    g.strokeStyle = "#ffd98a88"; g.lineWidth = 1.5;
+    for (let y = Math.max(0, Math.floor(ay)); y < Math.min(N, by + 1); y++)
+      for (let x = Math.max(0, Math.floor(ax)); x < Math.min(N, bx + 1); x++)
+        if (imLicht(x, y) && !belegt(x, y)) { const [px, py] = schirm(x, y); g.strokeRect(px - k/2, py - k/2, k, k); }
+  }
+}
+
+/* ---------- Bedienung ---------- */
+const $ = id => document.getElementById(id);
+let meldungWeg;
+function melde(text) {
+  $("meldung").textContent = text; $("meldung").style.opacity = 1;
+  clearTimeout(meldungWeg); meldungWeg = setTimeout(() => $("meldung").style.opacity = 0, 2800);
+}
+
+function teile(beruf, richtung) {
+  const l = S.leute.find(l => l.beruf === (richtung > 0 ? null : beruf));
+  if (!l) return melde(richtung > 0 ? "Niemand ist frei. Zieh zuerst jemanden woanders ab." : "Dort arbeitet niemand.");
+  l.beruf = richtung > 0 ? beruf : null; l.ziel = null; l.zeit = 0;
+  anzeige();
+}
+
+const knopf = (text, tun, klasse = "") => { const b = document.createElement("button"); b.innerHTML = text; b.className = klasse; b.onclick = tun; return b; };
+for (const [k, b] of Object.entries(BERUFE)) {
+  const box = document.createElement("div"); box.className = "beruf";
+  const zahl = document.createElement("b"); zahl.id = "n-" + k; zahl.title = b.name;
+  const weg = knopf("−", () => teile(k, -1)), zu = knopf("+", () => teile(k, 1));
+  weg.setAttribute("aria-label", b.name + ": einer weniger"); zu.setAttribute("aria-label", b.name + ": einer mehr");
+  box.append(weg, zahl, zu); $("berufe").append(box);
+}
+const frei = document.createElement("span"); frei.id = "frei"; $("berufe").append(frei);
+
+for (const [k, b] of Object.entries(BAUTEN)) {
+  const kn = knopf(`${b.bild} ${b.name}<small>${b.holz}🪵${b.stein ? " " + b.stein + "🪨" : ""} · ${b.hilfe}</small>`, () => {
+    wahl = wahl === k ? null : k;
+    if (wahl) melde("Tippe auf ein markiertes Feld im Licht.");
+    anzeige();
+  }, "bau");
+  kn.id = "b-" + k; $("bauten").append(kn);
+}
+const feuerKnopf = knopf("", () => {
+  const n = FEUER[S.stufe + 1];
+  if (!n || S.holz < n.holz || S.stein < n.stein) return;
+  S.holz -= n.holz; S.stein -= n.stein; S.stufe++; S.glut = 100;
+  melde("Das Feuer lodert auf. Die Dunkelheit weicht zurück."); anzeige(); sichern();
+}, "bau");
+feuerKnopf.id = "b-feuer"; $("bauten").append(feuerKnopf);
+
+const kann = k => S.holz >= BAUTEN[k].holz && S.stein >= BAUTEN[k].stein;
+
+function baue(x, y) {
+  const b = BAUTEN[wahl];
+  if (!imLicht(x, y)) return melde("Dort ist es zu dunkel.");
+  if (belegt(x, y)) return melde("Da ist schon etwas.");
+  if (!kann(wahl)) return melde("Dafür fehlt noch Material.");
+  S.holz -= b.holz; S.stein -= b.stein;
+  S.dinge.push({art:wahl, x, y, ruhe: wahl === "beet" ? RUHE.beet : 0});
+  wahl = null; anzeige(); sichern();
+}
+
+function ziel() {
+  if (S.glut < 30 && S.holz < 1) return "⚠️ Das Feuer erlischt! Schick jemanden Holz holen.";
+  if (S.essen < 1) return "⚠️ Alle haben Hunger. Schick jemanden Essen sammeln.";
+  if (!S.dinge.some(d => d.art === "huette")) return "Ziel: Baue eine Hütte (dafür brauchst du auch Stein).";
+  if (S.leute.length < 6) return "Ziel: 6 Bewohner – halte Essen im Lager.";
+  if (S.stufe < 2) return "Ziel: Baue das Feuer aus.";
+  if (S.leute.length < 12) return "Ziel: 12 Bewohner.";
+  if (S.stufe < 4) return "Ziel: Entfache das große Freudenfeuer (Stufe 4).";
+  return "🔥 Die Senke leuchtet. Du hast die erste Fassung geschafft!";
+}
+
+function anzeige() {
+  $("holz").textContent = Math.floor(S.holz); $("essen").textContent = Math.floor(S.essen); $("stein").textContent = Math.floor(S.stein);
+  $("leute").textContent = `${S.leute.length}/${betten()}`; $("glut").textContent = Math.round(Math.min(100, S.glut)) + " %";
+  for (const [k, b] of Object.entries(BERUFE)) $("n-" + k).textContent = `${b.bild} ${S.leute.filter(l => l.beruf === k).length}`;
+  $("frei").textContent = `frei: ${S.leute.filter(l => !l.beruf).length}`;
+  for (const k in BAUTEN) { $("b-" + k).classList.toggle("an", wahl === k); $("b-" + k).style.opacity = kann(k) ? 1 : .5; }
+  const n = FEUER[S.stufe + 1];
+  feuerKnopf.innerHTML = n ? `🔥 Feuer ausbauen<small>${n.holz}🪵 ${n.stein}🪨 · mehr Licht</small>` : "🔥 Freudenfeuer<small>größte Stufe</small>";
+  feuerKnopf.disabled = !n || S.holz < n.holz || S.stein < n.stein;
+  $("ziel").textContent = ziel();
+}
+
+function tippe(px, py) {
+  const [wx, wy] = welt(px, py);
+  if (wahl) return baue(Math.round(wx), Math.round(wy));
+  const l = S.leute.find(l => Math.hypot(l.x - wx, l.y - wy) < .6);
+  if (l) melde(`${l.name}: ${l.beruf ? "sammelt " + BERUFE[l.beruf].name : "wärmt sich am Feuer"}`);
+}
+
+const finger = new Map();
+let gezogen = 0;
+const zoome = (f, px, py) => {
+  const z = Math.min(2.2, Math.max(.5, kam.z * f));
+  kam.x += (px - W/2) * (1/kam.z - 1/z); kam.y += (py - H/2) * (1/kam.z - 1/z); kam.z = z;
+};
+const klemme = () => { kam.x = Math.min(N*T, Math.max(0, kam.x)); kam.y = Math.min(N*T, Math.max(0, kam.y)); };
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); if (!finger.size) gezogen = 0; finger.set(e.pointerId, {x:e.clientX, y:e.clientY}); if (finger.size > 1) gezogen = 99; };
+canvas.onpointermove = e => {
+  const p = finger.get(e.pointerId); if (!p) return;
+  const anderer = [...finger.entries()].find(([id]) => id !== e.pointerId);
+  if (anderer) {
+    const o = anderer[1], vor = Math.hypot(p.x - o.x, p.y - o.y), nach = Math.hypot(e.clientX - o.x, e.clientY - o.y);
+    if (vor > 0) zoome(nach / vor, (e.clientX + o.x) / 2, (e.clientY + o.y) / 2);
+  }
+  const teil = anderer ? 2 : 1;
+  kam.x -= (e.clientX - p.x) / kam.z / teil; kam.y -= (e.clientY - p.y) / kam.z / teil; klemme();
+  gezogen += Math.hypot(e.clientX - p.x, e.clientY - p.y);
+  finger.set(e.pointerId, {x:e.clientX, y:e.clientY});
+};
+canvas.onpointerup = e => { if (finger.delete(e.pointerId) && !finger.size && gezogen < 10) tippe(e.clientX, e.clientY); };
+canvas.onpointercancel = e => finger.delete(e.pointerId);
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoome(e.deltaY < 0 ? 1.1 : 1/1.1, e.clientX, e.clientY); klemme(); }, {passive:false});
+
+$("menue").onclick = () => $("info").showModal();
+$("weiter").onclick = () => $("info").close();
+$("neu").onclick = () => {
+  if (!confirm("Wirklich neu beginnen? Dein Spielstand wird gelöscht.")) return;
+  neuesSpiel(); wahl = null; sichern(); anzeige(); $("info").close();
+};
+
+/* ---------- Ablauf ---------- */
+// Die Zeit läuft nur, solange das Spiel sichtbar ist und das Menü zu ist.
+function bild(ms) {
+  const dt = Math.min(.1, (ms - alt) / 1000 || 0); alt = ms;
+  if (!$("info").open) { schritt(dt); seitSichern += dt; }
+  if (seitSichern > 4) { seitSichern = 0; sichern(); }
+  zeichne(ms / 1000); anzeige();
+  requestAnimationFrame(bild);
+}
+addEventListener("resize", groesse);
+addEventListener("pagehide", sichern);
+document.addEventListener("visibilitychange", () => { if (document.hidden) sichern(); });
+const bekannt = laden();
+groesse(); anzeige();
+if (!bekannt) $("info").showModal();
+requestAnimationFrame(bild);
+</script>
+</body>
+</html>
