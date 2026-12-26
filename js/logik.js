@@ -9,7 +9,7 @@ const NAME_VON = {apfel:"Die Äpfel", baum:"Der Wald", busch:"Die Beeren", fels:
 const ART_VON = {baum:"holz", reisig:"holz", busch:"essen", beet:"essen", fels:"stein", gold:"gold", apfel:"essen", fischerhuette:"essen"};
 const BAUTEN = {
   huette:{name:"Haus",bild:"🛖",holz:10,stein:0,dauer:8,g:2,hilfe:"Kate, 1 Bett"},
-  lager:{name:"Lager",bild:"📦",holz:30,stein:10,dauer:18,g:2,hilfe:"mehr Vorrat"},
+  lager:{name:"Werkzeuge",bild:"🪓",holz:30,stein:10,dauer:18,g:2,hilfe:"bessere Werkzeuge"},
   latrine:{name:"Latrine",bild:"🚽",holz:12,stein:2,dauer:8,g:1,hilfe:"spart Wege"},
   werkbank:{name:"Werkbank",bild:"🔨",holz:30,stein:15,dauer:20,g:2,hilfe:"sammeln schneller",gold:10},
   wachhaus:{name:"Wachhaus",bild:"🛡️",holz:35,stein:30,dauer:24,g:2,hilfe:"2 Wachen",gold:10},
@@ -191,8 +191,8 @@ function naechstes(l, passt, art) {
 const trinkbar = d => (d.art === "wasser" || d.art === "brunnen") && imLicht(d.x, d.y);
 
 function plane(l) {
-  if (l.last) return auftrag("bringen", MITTE, MITTE);
   const nachts = nachtWert() > .5, wache = l.beruf === "wache";
+  if (l.last) return nachts && lagerVoll(l) ? nachtTreiben(l) : auftrag("bringen", MITTE, MITTE);
   if (l.durst < 30) { const a = naechstes(l, trinkbar, "trinken"); if (a) return a; }
   if (l.hunger < 30 && S.essen >= 3) return auftrag("essen", MITTE, MITTE);
   const bettFrei = d => (d.art === "huette" || wache && d.art === "wachhaus") && andereBei(l, "schlafen", d.x, d.y) < (d.art === "huette" ? HAUS[d.stufe].betten : 2);
@@ -261,7 +261,6 @@ function reise(l, a, dt, tempo, x, y, g, at) {
 }
 
 const baustelle = (x, y) => x === MITTE && y === MITTE ? S.ausbau : (dingBei(x, y)?.art === "bau" ? dingBei(x, y) : null);
-const lagerNah = l => S.dinge.filter(d => d.art === "lager").sort((p, q) => weit(l, p.x, p.y) - weit(l, q.x, q.y))[0];
 const dauer = b => b === S.ausbau ? [0, 20, 35, 60][S.stufe] : b.was === "huette" && b.stufe > 1 ? HAUS[b.stufe].dauer : BAUTEN[b.was].dauer;
 
 function fertig(b) {
@@ -323,24 +322,34 @@ function lebe(l, i, dt) {
   if (a.art === "gehen") { if (!unterwegs(reise(l, a, dt, tempo, a.x, a.y, 1)) && (a.da = true) && (a.zeit += dt) > 20) weg(); return; }
   if (a.art === "bringen") {
     if (!l.last) return weg();
-    if (a.ziel === undefined) {       // nächstes Lager, falls näher als das Feuer
-      const lager = lagerNah(l);
-      a.ziel = lager && weit(l, lager.x, lager.y) < weit(l, MITTE, MITTE) ? 1 : 0;
-      if (a.ziel) { a.x = lager.x; a.y = lager.y; }
+    if (a.ziel === undefined) {
+      const s = speicherFuer(l);
+      a.ziel = s ? 1 : 0; a.zeit = 0;
+      if (s) { a.x = s.x; a.y = s.y; }
     }
+    let lager = null;
     if (a.ziel) {
+      lager = dingBei(a.x, a.y);
+      if (!SPEICHER[lager?.art]) { a.ziel = undefined; a.weg = null; return; }
       const r = reise(l, a, dt, tempo, a.x, a.y, 2);
       if (r === null) { a.ziel = 0; a.x = a.y = MITTE; return; }
       if (!r) return;
-      a.da = a.haus = true;
+      a.da = true; a.voll = fuellung(lager) >= KAP; a.haus = !a.voll;
       if ((a.zeit += dt) < 1.5) return;
+      if (a.voll) {                  // warten, bis eingesammelt wird oder anderswo Platz ist
+        if (nachtWert() > .6) return weg();
+        const anderes = speicherFuer(l); if (anderes !== lager && fuellung(anderes) < KAP) { a.ziel = undefined; a.weg = null; a.da = false; }
+        return;
+      }
     } else if (unterwegs(zumFeuer())) return;
     let menge = l.menge || TRAGEN[l.last];
     if (l.last === "essen") {
       let sorte = l.sorte || "Beeren";
       if (sorte === "Weizen" && anzahl("muehle") && anzahl("baeckerei")) { sorte = "Brot"; menge += 2; }
       liefere(sorte, menge); l.sorte = null;
-    } else S[l.last] += menge;
+      if (lager) S.essen -= menge;          // liegt im Speicher, bis du es abholst
+    } else if (!lager) S[l.last] += menge;
+    if (lager) (lager.inhalt ||= {})[l.last] = (lager.inhalt[l.last] || 0) + menge;
     effekt({art:"text", x:l.x, y:l.y, text:`+${menge} ${BERUFE[l.last].bild}`}); l.last = null; weg();
     return;
   }

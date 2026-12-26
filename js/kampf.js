@@ -109,10 +109,10 @@ function beschaedige(m, dt) {
 function monsterSchritt(dt) {
   if (!dunkel()) { for (const m of MONSTER) effekt({art:"staub", x:m.x, y:m.y, g:.7}); MONSTER.length = 0; spawnUhr = 5; }
   else {
-    const n = nachtNr(), hoechstens = Math.min(18, 2 + 2 * n + Math.floor(S.leute.length / 4));
+    const n = nachtNr(), mehr = Math.max(0, S.leute.length - 3), hoechstens = Math.min(30, 2 + Math.min(10, 2 * n) + mehr);   // je größer das Dorf, desto mehr kommen
     if (n % 5 === 4 && S.riese !== n) { S.riese = n; monsterAuftauchen("riese", Math.random() * 6.283); ton("heulen"); melde("👹 Der Boden bebt. Ein Schattenriese kommt!"); }
     if ((spawnUhr -= dt) <= 0 && MONSTER.length < hoechstens) {
-      spawnUhr = Math.max(3, 9 - n) + Math.random() * 4;
+      spawnUhr = Math.max(2.5, 9 - n - mehr * .4) + Math.random() * 4;
       const w = Math.random() * 6.283, wurf = Math.random();
       if (n >= 1 && wurf < .25) for (let i = 0; i < 3; i++) monsterAuftauchen("hund", w + i * .08);
       else monsterAuftauchen(wurf > .7 ? "wurzel" : "schatten", w);
@@ -157,7 +157,7 @@ function schickeAngriff(z) {
   const los = gewaehlte.filter(l => l.beruf === "wache" || imLicht(z.x, z.y));
   if (!los.length) return melde("Dorthin trauen sich nur Wachen.");
   for (const l of los) { l.tun = {art:"angriff", ziel:z.id, x:Math.round(z.x), y:Math.round(z.y), zeit:0, befehl:true}; l.pause = 0; l.traegt = false; }
-  melde(`⚔️ ${los.length > 1 ? los.length + " greifen an" : los[0].name + " greift an"}.`); anzeige();
+  melde(`⚔️ ${los.length > 1 ? los.length + " greifen an" : los[0].name + " greift an"}.`); waehle(null); anzeige();
 }
 function tippeRuine(d) {
   const wache = (S.feinde || []).filter(f => f.ruine === d.nr);
