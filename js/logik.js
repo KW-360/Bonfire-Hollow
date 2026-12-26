@@ -80,10 +80,14 @@ function neuerBewohner(x, y, beruf = null) {
   return name;
 }
 
-const reicht = k => S.holz >= (k.holz || 0) && S.essen >= (k.essen || 0) && S.stein >= (k.stein || 0) && S.gold >= (k.gold || 0) && S.xp >= (k.xp || 0);
-const zahle = k => { S.holz -= k.holz || 0; S.essen -= k.essen || 0; S.xp -= k.xp || 0; S.stein -= k.stein || 0; S.gold -= k.gold || 0; };
+// Materialien: [Name, Zeichen, ab Zeitalter]
+const MAT = {bretter:["Bretter","🟫",0], leder:["Leder","👜",1], kohle:["Kohle","⚫",2], eisen:["Eisen","⛓️",2], ziegel:["Ziegel","🧱",3], stoff:["Stoff","🧶",3],
+  kristall:["Kristall","💎",4], mana:["Mana","✨",4], stahl:["Stahl","🔩",5], zahnrad:["Zahnräder","⚙️",5], strom:["Strom","⚡",6], chips:["Chips","🔲",6], plasma:["Plasma","🟣",6], mondholz:["Mondholz","🌙",1], mithril:["Mithril","🔷",2]};
+const reicht = k => S.holz >= (k.holz || 0) && S.essen >= (k.essen || 0) && S.stein >= (k.stein || 0) && S.gold >= (k.gold || 0) && S.xp >= (k.xp || 0) && Object.keys(MAT).every(m => !k[m] || (S.m?.[m] || 0) >= k[m]);
+const zahle = k => { S.holz -= k.holz || 0; S.essen -= k.essen || 0; S.xp -= k.xp || 0; S.stein -= k.stein || 0; S.gold -= k.gold || 0; for (const m in MAT) if (k[m]) (S.m ||= {})[m] = (S.m[m] || 0) - k[m]; };
 // Häuser: 1 = Zelt, 2 = Hütte, 3 = Steinhaus
-const HAUS = [null, {name:"Kate", bild:"kate", betten:1}, {name:"Haus", bild:"haus", betten:2, holz:20, stein:5, dauer:14}, {name:"Großes Haus", bild:"grosshaus", betten:4, holz:40, stein:40, gold:10, dauer:30}];
+const HAUS = [null, {name:"Kate", bild:"kate", betten:1}, {name:"Haus", bild:"haus", betten:2, holz:20, stein:5, dauer:14}, {name:"Großes Haus", bild:"grosshaus", betten:4, holz:40, stein:40, gold:10, dauer:30},
+  {name:"Stadthaus", bild:"stadthaus", betten:8, bretter:60, stein:80, gold:40, dauer:30}, {name:"Turmhaus", bild:"turmhaus", betten:14, bretter:120, eisen:60, ziegel:60, gold:120, dauer:40}];
 const GEBAEUDE = ["stall","muehle","baeckerei","fischerhuette","jagdhuette","huette","brunnen","lager","latrine","werkbank","wachhaus","leuchtfeuer"];
 const anzahl = art => S.dinge.filter(d => d.art === art).length;
 const wachPlaetze = () => 2 * anzahl("wachhaus") + 3 * anzahl("kaserne");

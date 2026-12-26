@@ -103,6 +103,7 @@ function greifeBau(m, d, dt) {
   d.leben = (d.leben ?? bauLeben(d)) - a.schaden * (m.kraft || 1) * (a.riese || m.boss ? 2 : a.brecher || 1) * .5;
   if (sanft() && MAUERLEBEN[d.art] === undefined) d.leben = Math.max(1, d.leben);
   effekt({art:"splitter", x:d.x, y:d.y, was:"fels"}); ton("treffer");
+  if (pow("dornen") && MAUERLEBEN[d.art] !== undefined) triff(m, 2 * pow("dornen") * kraft(), {x:d.x, y:d.y});
   if (d.leben > 0) return;
   effekt({art:"staub", x:d.x, y:d.y, g:1.3}); delete d.leben;
   if (MAUERLEBEN[d.art] !== undefined) { nimm(d); melde("💥 Eure Mauer ist durchbrochen!"); }
@@ -227,25 +228,6 @@ function endeWelle(sieg) {
 }
 const MEILENSTEINE = [null, "Ritter in deiner Armee", "Katapulte in deiner Armee", "Deine Armee trifft 30 % härter", "Alle Erträge +50 %", "Drachenfeuer: Die Flamme brennt dreifach"];
 
-/* ----- Power-ups: eins von dreien ----- */
-const POWER = {
-  scharf:["🗡️","Scharfe Klingen","+25 % Schaden für alle"], ernte:["🌾","Reiche Ernte","+30 % Ertrag"], flink:["👟","Flinke Füße","+12 % Tempo"],
-  zaeh:["❤️","Zähes Volk","+25 % Leben"], glut:["🐉","Heiße Glut","Flamme und Feuerschalen brennen doppelt"], heer:["⛺","Großes Heer","+6 Soldaten"],
-  turm:["🏹","Scharfschützen","Türme +40 % Schaden"], gier:["💰","Goldrausch","+50 % Gold je Gegner"], bau:["🔨","Bienenfleiß","+50 % Bautempo"],
-  held:["⭐","Heldenmut","Held +40 % Schaden und Leben"], brut:["🍼","Kindersegen","Ausbildung 30 % schneller"], ziegel:["🧱","Feste Ziegel","+50 % Leben für Gebäude"],
-};
-function zeigePower() {
-  if (!S.angebot) S.angebot = Object.keys(POWER).sort(() => Math.random() - .5).slice(0, 3);
-  document.getElementById("power-karten").replaceChildren(...S.angebot.map(k => {
-    const [bild_, name, text] = POWER[k], b = knopf(`<span>${bild_}</span>${name}${pow(k) ? " " + (pow(k) + 1) : ""}<small>${text}</small>`, () => {
-      (S.pow ||= {})[k] = pow(k) + 1; S.wahlen--; delete S.angebot; document.getElementById("power").close(); ton("sieg"); sichern();
-    });
-    return b;
-  }));
-  document.getElementById("power").showModal();
-}
-document.getElementById("power").addEventListener("cancel", e => e.preventDefault());
-
 /* ----- Armee ----- */
 const SOLDAT = {
   schwert:{name:"Schwertkämpfer", bild:"⚔️", k:{essen:40, gold:10}, leben:110, schaden:3, takt:.9, reich:1.2, v:2, ab:0},
@@ -254,8 +236,8 @@ const SOLDAT = {
   katapult:{name:"Katapult", bild:"🪨", k:{holz:160, stein:90, gold:50}, leben:180, schaden:14, takt:4, reich:10, v:1.2, ab:2},
 };
 const armeeMax = () => 8 + 4 * anzahl("kaserne") + 2 * anzahl("wachhaus") + 3 * stufeVon("heer") + 6 * pow("heer");
-const soldatLeben = u => Math.round(SOLDAT[u.typ].leben * (1 + .15 * stufeVon("s_leben")) * (1 + .25 * pow("zaeh")));
-const soldatKraft = () => (1 + .15 * stufeVon("s_schaden")) * (meilen() >= 3 ? 1.3 : 1) * kraft();
+const soldatLeben = u => Math.round(SOLDAT[u.typ].leben * (1 + .15 * stufeVon("s_leben")) * (1 + .25 * pow("zaeh")) * (1 + .6 * pow("titan")));
+const soldatKraft = () => (1 + .6 * pow("titan")) * (1 + .15 * stufeVon("s_schaden")) * (meilen() >= 3 ? 1.3 : 1) * kraft();
 let armeeZiel = null, armeeBefehl = false, lichtArmee = 0;
 function werbe(typ, n = 1) {
   const s = SOLDAT[typ]; S.armee ||= [];
@@ -403,7 +385,7 @@ function monsterSchritt(dt) {
   // Die Flamme und die Feuerschalen wehren sich
   if ((flammenUhr += dt) > 1) {
     flammenUhr = 0;
-    const hitze = (1 + pow("glut")) * (meilen() >= 5 ? 3 : 1), flamme = S.glut > 0 ? (.3 * S.stufe + .7 * stufeVon("flamme")) * hitze : 0;
+    const hitze = (1 + pow("glut") + 2 * pow("segen")) * (meilen() >= 5 ? 3 : 1), flamme = S.glut > 0 ? (.3 * S.stufe + .7 * stufeVon("flamme")) * hitze : 0;
     for (const m of [...MONSTER]) {
       const amFeuer = Math.hypot(m.x - MITTE, m.y - MITTE) < 3.6, schale = SCHALEN.some(d => Math.hypot(m.x - d.x, m.y - d.y) < 2);
       if (flamme && amFeuer || schale) triff(m, amFeuer ? flamme : .8 * hitze, {x:m.x, y:m.y});
@@ -443,7 +425,7 @@ let chaosUhr = 0, steuerUhr = 0;
 
 function chaosSchritt(dt) {
   if ((lichtUhr -= dt) <= 0) { lichtUhr = .7; lichtNeu(); }
-  welleSchritt(dt); raeuberSchritt(dt); armeeSchritt(dt); hainSchritt(dt); rundeSchritt(dt);
+  welleSchritt(dt); raeuberSchritt(dt); armeeSchritt(dt); hainSchritt(dt); rundeSchritt(dt); wirtschaftSchritt(dt);
   if ((steckUhr += dt) > 1) { steckUhr = 0; for (const l of S.leute) if (!drinnen(l)) befreie(l); for (const u of S.armee || []) befreie(u); }
   if ((steuerUhr += dt) > 10) { steuerUhr = 0; S.gold += 2 * stufeVon("steuer"); }
   for (const l of S.leute) {

@@ -51,7 +51,7 @@ function greifeMauer(m, d, dt) {
 function greifeFeuer(m, dt) {
   if ((m.schlag -= dt) > 0) return;
   const a = ART[m.art]; m.schlag = a.takt; m.stoss = .3;
-  S.glut = Math.max(0, S.glut - a.schaden * (m.kraft || 1) * (a.glut || 1) * .09 * feuerSchutz());
+  S.glut = Math.max(0, S.glut - a.schaden * (m.kraft || 1) * (a.glut || 1) * .09 * feuerSchutz() * .9 ** stufeVon("opfer"));
   effekt({art:"splitter", x:MITTE, y:MITTE, was:"gold"}); ton("treffer");
   if (t - feuerAlarm > 12) { feuerAlarm = t; rot(); melde(`🔥 ${a.name} greift euer Feuer an!`); }
 }
@@ -245,7 +245,7 @@ function herzSchritt(dt) {
   turmUhr = 0;
   for (const d of S.dinge) if ((d.art === "wachturm" || d.art === "magierturm") && arbeiter(d).some(l => l.tun?.da)) {
     const magie = d.art === "magierturm", z = feinde().find(m => Math.hypot(m.x - d.x, m.y - d.y) < (magie ? 9 : 7.5)); if (!z) continue;
-    effekt({art:"pfeil", x:d.x, y:d.y, zx:z.x, zy:z.y}); ton("pfeil"); triff(z, ((magie ? 4 : 1.6) + .25 * stufeVon("waffen")) * (1 + .25 * stufeVon("tuerme")) * (1 + .4 * pow("turm")) * kraft(), {x:d.x, y:d.y}); if (magie) effekt({art:"staub", x:z.x, y:z.y, g:.6});
+    effekt({art:"pfeil", x:d.x, y:d.y, zx:z.x, zy:z.y}); ton("pfeil"); triff(z, ((magie ? 4 : 1.6) + .25 * stufeVon("waffen")) * (1 + .25 * stufeVon("tuerme")) * (1 + .4 * pow("turm")) * stufenKraft(d) * kraft(), {x:d.x, y:d.y}); if (magie) effekt({art:"staub", x:z.x, y:z.y, g:.6});
   }
 }
 // Leere Arbeitsplätze melden sich.

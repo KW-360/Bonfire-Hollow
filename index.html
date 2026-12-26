@@ -49,7 +49,7 @@ body.start #meldung{top:110px}
 .rund small{font-size:11px;font-weight:700;opacity:1}
 #frei{left:auto;right:14px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 110px);background:#1f1813f0}
 #baumenue{padding:8px 10px;max-height:none;overflow:hidden}
-#reiter{flex-wrap:nowrap;gap:6px}
+#reiter{flex-wrap:wrap;gap:6px}
 #reiter button{flex:1;min-height:36px;padding:3px 4px;font-size:14px;white-space:nowrap}
 #karten{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;margin-top:8px;touch-action:pan-x}
 #karten button{flex:0 0 104px;padding:5px 3px;font-size:13px;line-height:1.2}
@@ -67,7 +67,7 @@ body.start #meldung{top:110px}
 .reihe{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
 .reihe button{flex:1 1 130px}
 #a-sammeln button{flex:1 1 0;padding:6px 2px;white-space:nowrap;font-size:14px}
-#reiter button{flex:1 1 90px}
+#reiter button{flex:1 1 130px}
 .kopf{display:flex;justify-content:space-between;align-items:center;font-size:1.1rem;gap:10px}
 .klein{font-size:13px;opacity:.75}
 .balken{display:flex;gap:8px;align-items:center;flex:1}
@@ -123,6 +123,9 @@ button.boss{background:#8a2a22;font-weight:700}
 #power{max-width:min(620px,96vw)}
 #power-karten{display:flex;gap:10px;flex-wrap:wrap}
 #power-karten button{flex:1 1 150px;padding:14px 8px}
+#power-karten em{display:block;font-style:normal;font-size:12px;opacity:.7;text-transform:uppercase}
+#mat{font:inherit;padding:2px 8px;height:auto;min-height:0}
+#mat[hidden]{display:none}
 #power-karten span{display:block;font-size:40px}
 body.start #dock{display:none}
 #einteilen{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 100px);z-index:2;height:52px;font-size:15px;padding:0 14px}
@@ -150,6 +153,7 @@ body.start #dock{display:none}
   <span title="Essen" id="essen-knopf">🍞 <span id="essen"></span> <small id="w-essen"></small></span>
   <span title="Stein">🪨 <span id="stein"></span> <small id="w-stein"></small></span>
   <span title="Gold">🪙 <span id="gold"></span> <small id="w-gold"></small></span>
+  <button id="mat" hidden></button>
 </div>
 <div id="uhr" class="tafel leiste"></div>
 <div id="volk" class="tafel leiste">
@@ -208,7 +212,7 @@ body.start #dock{display:none}
   <div class="klein">Kleidung</div><div class="reihe" id="held-kleid"></div>
   <div class="gruppe"><button id="h-fertig" class="an" style="width:100%">Los geht's</button></div>
 </dialog>
-<dialog id="power"><h1>Wähle ein Power-up</h1><div id="power-karten"></div></dialog>
+<dialog id="power"><h1 id="power-titel">Wähle eine Karte</h1><div id="power-karten"></div></dialog>
 <dialog id="modus"><h1>Wie willst du spielen?</h1><div id="modus-karten"></div></dialog>
 <dialog id="ende"><h1 id="ende-titel"></h1><div id="ende-zahlen"></div><p id="ende-funken"></p><div id="ende-boni"></div><button id="ende-neu" class="an" style="width:100%;margin-top:12px">Neue Runde</button></dialog>
 <dialog id="info">
@@ -243,6 +247,8 @@ body.start #dock{display:none}
 <script src="js/stadt.js"></script>
 <script src="js/chaos.js"></script>
 <script src="js/runde.js"></script>
+<script src="js/wirtschaft.js"></script>
+<script src="js/karten.js"></script>
 <script src="js/armee.js"></script>
 <script src="js/klang.js"></script>
 <script src="js/textur.js"></script>

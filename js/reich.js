@@ -2,8 +2,8 @@
 /* ---------- Zeitalter, Minen, Holzhain, Biome, Fluss, Höhlen, Schätze, Familien, Abwesenheit ---------- */
 const EPOCHEN = [{name:"Siedlerzeit"},
   {name:"Dorfzeit", k:{holz:80, essen:120}, bauten:4},
-  {name:"Burgzeit", k:{holz:150, essen:200, stein:100, gold:40}, bauten:8},
-  {name:"Königszeit", k:{holz:300, essen:350, stein:250, gold:150}, bauten:13}];
+  {name:"Burgzeit", k:{holz:150, essen:200, stein:100, gold:40, bretter:30, leder:15}, bauten:8},
+  {name:"Königszeit", k:{holz:300, essen:350, stein:250, gold:150, bretter:100, eisen:60, kohle:40}, bauten:13}];
 const epoche = () => S.epoche || 0;
 const AB = {holzhain:1, fischerhuette:1, stall:1, lager:1, werkbank:1, steinmine:1, goldmine:2, muehle:2, baeckerei:2};
 const gesperrt = k => (AB[k] || 0) > epoche();

@@ -53,7 +53,7 @@ function stadtSchritt(dt) {
     if ((d.takt = (d.takt || 0) + dt * n) < l[0]) continue;
     d.takt = 0;
     const was = l[1]();
-    for (const k in was) if (k !== "xp") was[k] = Math.round(was[k] * (1 + .2 * stufeVon("werke")) * ertrag(k));
+    for (const k in was) was[k] = Math.round(was[k] * stufenKraft(d) * (k === "xp" ? 1 : (1 + .2 * stufeVon("werke")) * ertrag(k)));
     for (const [k, v] of Object.entries(was)) { if (k === "essen") liefere(d.art === "imkerei" ? "Honig" : "Trauben", v); else S[k] += v; }
     effekt({art:"text", x:d.x, y:d.y, text:Object.entries(was).map(([k, v]) => `+${v} ${WARENBILD[k]}`).join(" ")});
   }

@@ -110,6 +110,7 @@ let epochenDach = null;
   const schildchen = (x, y, zeichen) => { linie("#5a3b24", 3, [x, y], [x, y - 26]); form("#f4ead2", () => g.roundRect(x - 13, y - 46, 26, 22, 5)); g.font = "15px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(zeichen, x, y - 34); };
   const STEIN = ["#b9b7ae","#dedbd2"];
   const zunft = (name, o, zeichen, extra) => bild(name, () => { haus(name, {fest:true, ...o}); extra?.(); schildchen(-64, 26, zeichen); });
+  globalThis.zunftBau = zunft; globalThis.DACHFARBEN = {BRAUN, BLAU, ZIEGEL, STROH, DAECHER, WAENDE};
   zunft("herrenhaus", {a:104, b:80, h:78, rh:46, hoch:true, kamin:true, dach:BLAU, wand:WAENDE[1], fenster:[.18,.4,.62,.84]}, "🏘️");
   zunft("winzer", {dach:DAECHER[5], wand:WAENDE[5], tor:true, fenster:[.6]}, "🍇", () => { fass(36, 30); fass(54, 22); fass(45, 40); });
   zunft("saegewerk", {dach:BRAUN, wand:["#8a5c34","#a5754a"], tor:true, h:36, fenster:[]}, "🪚", () => { holz(30, 36); oval(-30, 26, 15, 15, "#c9cdd2"); oval(-30, 26, 4, 4, "#555"); });
@@ -141,4 +142,4 @@ let epochenDach = null;
   bild("kathedrale", () => { turm(36, -12, 17, 126, BLAU, 50, STEIN); haus("kathedrale", {a:110, b:76, h:74, rh:56, hoch:true, dach:DAECHER[4], wand:STEIN, fenster:[.2,.5,.8], fest:true}); turm(-52, 28, 20, 122, BLAU, 54, STEIN); kreuz(-52, -146); kreuz(36, -188); const [x, y] = [-20, -66]; oval(x, y, 11, 13, "#3b2515"); oval(x, y, 9, 11, "#ff9ad0"); linie("#3b2515", 2, [x-9,y], [x+9,y]); linie("#3b2515", 2, [x,y-11], [x,y+11]); });
 }
 // Welches Bild gehört zu diesem Haus? Eigene Bilder aus assets.js haben Vorrang.
-const hausBild = d => { const b = HAUS[d.stufe].bild; return eigene[b] ? b : b + "_" + (d.stil ?? (d.x * 7 + d.y * 13) % 6); };
+const hausBild = d => { if (d.stufe > 3) return HAUS[d.stufe].bild; const b = HAUS[d.stufe].bild; return eigene[b] ? b : b + "_" + (d.stil ?? (d.x * 7 + d.y * 13) % 6); };

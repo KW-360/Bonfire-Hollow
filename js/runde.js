@@ -85,11 +85,14 @@ function feldSchritt(dt) {
   if ((feldUhr += dt) < 12) return;
   feldUhr = 0;
   const reif = S.dinge.filter(d => d.art === "beet" && d.ruhe <= 0).length;
-  if (reif) S.essen += Math.round(reif * .4 * ertrag("essen"));
+  if (reif) S.essen += Math.round(reif * .4 * ertrag("essen") * (1 + .3 * stufeVon("felder")) * (1 + pow("felder")));
 }
 
 /* ----- Neuigkeiten: blinken, bis man hingeschaut hat ----- */
 const NEUES = [
+  {k:"bretter", wenn:() => !anzahl("saegewerk") && S.holz >= 60 && S.stein >= 20, text:"Baue ein <b>Sägewerk</b> (Bauen ➜ Industrie): es macht aus Holz Bretter.", ziel:"d-bauen"},
+  {k:"material", wenn:() => Object.values(S.m || {}).some(n => n > 0), text:"Dein erstes <b>Material</b>! Oben antippen zeigt alles.", ziel:"mat"},
+  {k:"stufen", wenn:() => reicht({holz:100, stein:60}) && S.dinge.some(d => STUFENBAR(d) && !(d.lv > 1) && PLATZ[d.art] && arbeiter(d).length), text:"Gebäude antippen und auf <b>Stufe II</b> ausbauen: viel mehr Ertrag.", ziel:"d-bauen"},
   {k:"einteilen", wenn:() => unbeschaeftigt().length > 2, text:"Ein Knopf für alle: <b>Alle einteilen</b>.", ziel:"einteilen"},
   {k:"upgrades", wenn:() => kaufbar() > 0 && S.zeit > 90, text:"Du kannst dein erstes <b>Upgrade</b> kaufen.", ziel:"d-upgrades"},
   {k:"armee", wenn:() => reicht(SOLDAT.schwert.k) && S.zeit > 30, text:"Wirb <b>Soldaten</b> an, bevor es dunkel wird.", ziel:"d-armee"},

@@ -11,16 +11,17 @@ function melde(text) {
 
 const setze$ = (id, html) => { const e = $(id); if (e.dataset.html !== html) { e.dataset.html = html; e.innerHTML = html; } };
 const knopf = (text, tun, klasse = "") => { const b = document.createElement("button"); b.innerHTML = text; b.className = klasse; b.onclick = tun; return b; };
-const preis = k => [k.holz && k.holz + " 🪵", k.essen && k.essen + " 🍞", k.stein && k.stein + " 🪨", k.gold && k.gold + " 🪙", k.xp && k.xp + " ⭐"].filter(Boolean).join(" · ");
+const preis = k => [k.holz && k.holz + " 🪵", k.essen && k.essen + " 🍞", k.stein && k.stein + " 🪨", k.gold && k.gold + " 🪙", k.xp && k.xp + " ⭐", ...Object.keys(MAT).map(m => k[m] && k[m] + " " + MAT[m][1])].filter(Boolean).join(" · ");
 
 /* ---------- Baumenü und Platzieren ---------- */
-const GRUPPEN = {Wohnen:["huette","herrenhaus","weg","garten","brunnen","latrine"], Nahrung:["kornspeicher","beet","fischerhuette","jagdhuette","stall","muehle","baeckerei","imkerei","winzer"], Rohstoffe:["holzlager","erzlager","holzhain","steinmine","goldmine","saegewerk","steinmetz"], Handwerk:["lager","werkbank","schmiede","toepferei","schneiderei"], Stadt:["taverne","markt","kirche","heiler","schule","denkmal","badehaus","bibliothek","rathaus","kathedrale"], Kampf:["wachhaus","kaserne","palisade","mauer","tor","wachturm","feuerschale","magierturm","leuchtfeuer"]};
-const REITERBILD = {Wohnen:"🏠", Nahrung:"🍞", Rohstoffe:"🪵", Handwerk:"🔨", Stadt:"🏛️", Kampf:"⚔️"};
+const GRUPPEN = {Wohnen:["huette","herrenhaus","weg","garten","brunnen","latrine"], Nahrung:["kornspeicher","beet","fischerhuette","jagdhuette","stall","muehle","baeckerei","imkerei","winzer"], Rohstoffe:["holzlager","erzlager","holzhain","steinmine","goldmine","steinmetz"], Industrie:["saegewerk","gerberei","koehlerei","eisenmine","ziegelei","weberei","kristallmine","manaquelle","stahlwerk","zahnradwerk","reaktor","chipfabrik","plasmawerk"], Handwerk:["lager","werkbank","schmiede","toepferei","schneiderei"], Stadt:["taverne","markt","kirche","heiler","schule","denkmal","badehaus","bibliothek","rathaus","kathedrale"], Kampf:["wachhaus","kaserne","palisade","mauer","tor","wachturm","feuerschale","magierturm","leuchtfeuer"]};
+const REITERBILD = {Wohnen:"🏠", Nahrung:"🍞", Rohstoffe:"🪵", Handwerk:"🔨", Industrie:"🏭", Stadt:"🏛️", Kampf:"⚔️"};
 let reiter = "Wohnen", plan = null;
 for (const name of Object.keys(GRUPPEN)) { const e = knopf(`${REITERBILD[name]} ${name}`, () => { reiter = name; zeigeKarten(); anzeige(); }); e.dataset.g = name; $("reiter").append(e); }
+const imMenue = () => GRUPPEN[reiter].filter(k => (AB[k] || 0) < EPOCHEN.length);   // spätere Zeitalter erst, wenn es sie gibt
 function zeigeKarten() {
   [...$("reiter").children].forEach(b => b.classList.toggle("an", b.dataset.g === reiter));
-  $("karten").replaceChildren(...GRUPPEN[reiter].map(k => {
+  $("karten").replaceChildren(...imMenue().map(k => {
     const b = BAUTEN[k], e = knopf(`<span>${gesperrt(k) ? "🔒" : b.bild}</span>${b.name}<small>${gesperrt(k) ? EPOCHEN[AB[k]].name : preis(b)}</small>`, () => waehleBau(k));
     e.id = "b-" + k; return e;
   }));
@@ -131,6 +132,7 @@ function hausKnoepfe(d) {
     if (S.stufe >= 3) liste.push({text:`✨ Weiterziehen<small>neu beginnen · +${funkenJetzt()} Funken</small>`, tun:weiterziehen});
     return liste;
   }
+  if (STUFENBAR(d)) { const n = stufe_(d), k = stufenPreis(d); liste.push({id:"h-stufe", text:n >= 5 ? "★ Höchste Stufe<small>Stufe V</small>" : `⬆️ Stufe ${stufenName[n + 1]}<small>${preis(k)} · liefert mehr</small>`, klasse:"gut", aus:n >= 5 || !reicht(k), tun:() => stufeHoch(d)}); }
   if (d.art === "huette" && HAUS[d.stufe + 1]) { const n = HAUS[d.stufe + 1]; liste.push({text:`⬆️ Ausbauen: ${n.name}<small>${preis(n)} · ${n.betten} Betten</small>`, aus:!reicht(n), tun:() => { if (hausAusbauen(d)) { holeBauer(d.x, d.y); schliesseBlaetter(); sichern(); } }}); }
   if (d.art === "huette") {
     const k = ausbildKosten(), voll = S.leute.length + wartende() >= betten(), n = (d.warten || 0);
@@ -156,8 +158,8 @@ function hausKnoepfe(d) {
 }
 function zeigeHaus() {
   const d = hausDing; if (!d) return;
-  $("h-name").textContent = d === "haendler" ? "🛒 Fahrender Händler" : d === "feuer" ? `🔥 Lagerfeuer · Stufe ${S.stufe}` : d.art === "bau" ? `🚧 Baustelle: ${BAUTEN[d.was].name}` : d.art === "huette" ? `🏠 ${HAUS[d.stufe].name}` : `${BAUTEN[d.art].bild} ${BAUTEN[d.art].name}`;
-  $("h-text").textContent = TEXTE_STADT[d.art] ? TEXTE_STADT[d.art] : d === "haendler" ? "„Gute Ware, faire Preise.“ Er bleibt nicht lange." : d === "feuer" ? `${EPOCHEN[epoche()].name}. Je größer das Feuer, desto mehr Land liegt im Licht.` + (S.schaetze?.length ? " Schätze: " + S.schaetze.map(k => SCHAETZE[k]).join(" · ") : "") : d.art === "stall" ? stallText(d) : SPEICHER[d.art] ? `${Math.floor(fuellung(d))} gelagert, unbegrenzt Platz. Sobald hier etwas liegt, tippe darauf zum Einsammeln.` : TEXTE[d.art] || "";
+  $("h-name").textContent = d === "haendler" ? "🛒 Fahrender Händler" : d === "feuer" ? `🔥 Lagerfeuer · Stufe ${S.stufe}` : d.art === "bau" ? `🚧 Baustelle: ${BAUTEN[d.was].name}` : d.art === "huette" ? `🏠 ${HAUS[d.stufe].name}` : `${BAUTEN[d.art].bild} ${BAUTEN[d.art].name}${d.lv > 1 ? " " + stufenName[d.lv] : ""}`;
+  $("h-text").textContent = TEXTE_STADT[d.art] ? TEXTE_STADT[d.art] + (WERKE[d.art] ? ` ${preis(WERKE[d.art][7]) || "Nichts"} ➜ ${preis(WERKE[d.art][8])}` + (d.stockt ? ` · Es fehlt ${MAT[d.stockt]?.[0] || d.stockt}!` : "") : "") : d === "haendler" ? "„Gute Ware, faire Preise.“ Er bleibt nicht lange." : d === "feuer" ? `${EPOCHEN[epoche()].name}. Je größer das Feuer, desto mehr Land liegt im Licht.` + (S.schaetze?.length ? " Schätze: " + S.schaetze.map(k => SCHAETZE[k]).join(" · ") : "") : d.art === "stall" ? stallText(d) : SPEICHER[d.art] ? `${Math.floor(fuellung(d))} gelagert, unbegrenzt Platz. Sobald hier etwas liegt, tippe darauf zum Einsammeln.` : TEXTE[d.art] || "";
   const liste = hausKnoepfe(d), schluessel = JSON.stringify([d === "haendler" ? "h" : d === "feuer" ? "f" : d.x + "," + d.y, liste.map(k => [k.text, !!k.aus])]);
   if ($("h-knoepfe").dataset.stand === schluessel) return;
   $("h-knoepfe").dataset.stand = schluessel;
@@ -198,6 +200,9 @@ function anzeige() {
     $(k).textContent = Math.floor(S[k]);
     setze$("w-" + k, "👤" + S.leute.filter(l => l.beruf === k).length);
   }
+  const habe = Object.keys(MAT).filter(k => matHat(k) > 0 || MAT[k][2] <= epoche());
+  $("mat").hidden = !(anzahl("saegewerk") || habe.some(k => matHat(k) > 0) || epoche());
+  setze$("mat", habe.filter(k => matHat(k) > 0).slice(-3).map(k => `${MAT[k][1]} ${Math.floor(matHat(k))}`).join(" &nbsp; ") + " ➕");
   $("leute").textContent = `${S.leute.length}/${betten()}`; $("glut").textContent = Math.round(Math.min(100, S.glut)) + " %";
   const ohne = freie().length, offen = !!gewaehlt || !$("haus").hidden;
   zeigeMenue();
@@ -206,7 +211,7 @@ function anzeige() {
   const z = (S.zeit || 0) % 290, rest = Math.max(0, Math.ceil(150 - z)), tag = Math.floor((S.zeit || 0) / 290) + 1;
   const w = welle(), rest_ = Math.max(0, Math.ceil(w.in));
   setze$("uhr", w.aktiv ? `🌙 ${w.aktiv.boss ? "Bosswelle " + w.aktiv.boss : "Nacht " + w.nr} <small>${w.aktiv.rest + MONSTER.filter(m => !m.raub).length} Gegner</small>` : `☀️ Tag ${w.nr + 1} <small>Nacht in ${Math.floor(rest_ / 60)}:${String(rest_ % 60).padStart(2, "0")}</small>`);
-  if (!$("baumenue").hidden) for (const k of GRUPPEN[reiter]) $("b-" + k).style.opacity = kann(k) ? 1 : .5;
+  if (!$("baumenue").hidden) for (const k of imMenue()) if ($("b-" + k)) $("b-" + k).style.opacity = kann(k) ? 1 : .5;
   zeigeAuswahl(); zeigeHaus(); zeigeAufgabe();
 }
 
@@ -397,7 +402,7 @@ function bild(ms) {
   if (!haelt() && !S.start && !S.ende) { schritt(dt); seitSichern += dt; }
   if ((kartenUhr += dt) > .4) { kartenUhr = 0; maleKarte(); }
   if (seitSichern > 10) { seitSichern = 0; sichern(); }
-  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleZeiger(); } anzeige(); startText(); zeichneInnen(); neuSchritt();
+  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleStufen(); maleZeiger(); } anzeige(); startText(); zeichneInnen(); neuSchritt();
   requestAnimationFrame(bild);
 }
 addEventListener("resize", groesse);
@@ -407,6 +412,7 @@ const laufKnopf = () => $("laufen").textContent = weiterlaufen ? "⏳ Läuft wei
 $("laufen").onclick = () => { weiterlaufen = !weiterlaufen; try { localStorage.setItem("bonfire-hollow-weiter", weiterlaufen ? "1" : "0"); } catch {} laufKnopf(); };
 laufKnopf();
 $("einteilen").onclick = () => einteilen();
+$("mat").onclick = () => { menue = menue === "lager" ? null : "lager"; schliesseBlaetter(); brichAb(); anzeige(); };
 $("neu-zeig").onclick = neuZeigen; $("neu-ok").onclick = neuFertig;
 $("ende-neu").onclick = neueRunde;
 for (const id of ["modus","ende","power"]) $(id).addEventListener("cancel", e => e.preventDefault());
