@@ -9,7 +9,7 @@ Der Spielstand bleibt auf dem Gerät.
 
 ## Stufen
 1. Siedlung: Feuer, Licht, Holz, Essen, Stein, Hütten, Zuzug ✅
-2. Bewohner: Bedürfnisse und Stärken
-3. Erkunden
-4. Kämpfen
-5. Forschen
+2. Eigenleben: antippen und befehlen, Bauen mit Bewohnern, Essen, Trinken, Schlafen ✅
+3. Monster und Verteidigung
+4. Große Karte mit Biomen, Höhlen und Schätzen
+5. Upgrades, Forschung, Familien, Außenposten
