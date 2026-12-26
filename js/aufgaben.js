@@ -20,12 +20,11 @@ function baueHin(art) {
 const AUFGABEN = [
   {titel:"Schicke jemanden Holz holen", hilfe:"Tippe eine Person an, dann einen Baum.", fertig:() => arbeitet("holz"), zeig:() => schicke("baum")},
   {titel:"Sorge für Essen", hilfe:"Schicke jemanden zu den Beeren.", fertig:() => arbeitet("essen"), zeig:() => schicke("busch")},
-  {titel:"Baue ein Haus", hilfe:"Bauen-Knopf, verschieben, ✓.", fertig:() => hat("huette"), zeig:() => baueHin("huette")},
   {titel:"Bilde einen Bewohner aus", hilfe:"Tippe auf dein Haus. Kostet Essen.", fertig:() => S.leute.length > 3 || wartende() > 0, zeig:() => hausDing?.art === "huette" ? {knopf:"h-neu"} : (d => d && {feld:[d.x + .5, d.y + .5], hoch:110})(S.dinge.find(d => d.art === "huette"))},
   {titel:"Hole Stein", hilfe:"Schicke jemanden zu den Felsen.", fertig:() => arbeitet("stein") || S.stein >= 30, zeig:() => schicke("fels")},
   {titel:"Hole Gold", hilfe:"Die glitzernden Felsen sind Gold.", fertig:() => S.gold >= 10 || hat("wachhaus"), zeig:() => arbeitet("gold") ? null : schicke("gold")},
-  {titel:"Baue ein Wachhaus", hilfe:"Unter „Verteidigung“. Braucht Holz, Stein und Gold.", fertig:() => hat("wachhaus"), zeig:() => baueHin("wachhaus")},
   {titel:"Teile eine Wache ein", hilfe:"Tippe auf das Wachhaus.", fertig:() => arbeitet("wache"), zeig:() => hausDing?.art === "wachhaus" ? {knopf:"h-wache"} : (d => d && {feld:[d.x + .5, d.y + .5], hoch:150})(S.dinge.find(d => d.art === "wachhaus"))},
+  {titel:"Erobere die erste Ruine", hilfe:"Wachen wählen und auf die Ruine tippen (violett auf der Karte).", fertig:() => S.dinge.some(d => d.art === "ruine" && d.leer), zeig:() => (d => d && {feld:[d.x + .5, d.y + .5], hoch:110})(S.dinge.find(d => d.art === "ruine" && d.stark === 2))},
   {titel:"Vergrößere das Feuer", hilfe:"Tippe auf das Lagerfeuer.", fertig:() => S.stufe >= 2 || !!S.ausbau, zeig:() => hausDing === "feuer" ? {knopf:"h-feuer"} : {feld:[MITTE, MITTE], hoch:120}},
   {titel:"Breite dich aus", hilfe:"Baue ein Leuchtfeuer am Rand des Lichts.", fertig:() => LEUCHTEN.length > 0, zeig:() => baueHin("leuchtfeuer")},
   {titel:"Kaufe eine Verbesserung", hilfe:"Im Lager oder am Feuer antippen.", fertig:() => Object.values(S.up || {}).some(n => n > 0)},
@@ -35,6 +34,7 @@ const AUFGABEN = [
 function warnungText() {
   if (S.glut < 30 && S.holz < 1) return "⚠️ Das Feuer erlischt! Hole Holz.";
   if (S.essen < 3) return "⚠️ Das Essen ist aus.";
+  if (S.leute.some(l => l.getroffen)) return "⚔️ Deine Leute werden angegriffen!";
   if (MONSTER.length) return "👁️ Etwas schleicht im Dunkeln.";
   return "";
 }

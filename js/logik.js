@@ -1,5 +1,5 @@
 "use strict";
-const N = 161, MITTE = 80, KEY = "bonfire-hollow-v5";
+const N = 161, MITTE = 80, KEY = "bonfire-hollow-v6";
 const NAMEN = ["Ada","Bruno","Cleo","Dario","Elin","Falk","Greta","Hugo","Ilka","Jonte","Kira","Lasse","Mila","Nils","Oda","Piet","Runa","Sven","Tilda","Ulf","Vera","Wim","Yara","Zeno"];
 const BERUFE = {holz:{name:"Holz",bild:"🪵",ziel:"baum"}, essen:{name:"Essen",bild:"🍓",ziel:"busch"}, stein:{name:"Stein",bild:"🪨",ziel:"fels"}, wache:{name:"Wache",bild:"🛡️",ziel:null}};
 BERUFE.gold = {name:"Gold",bild:"🪙",ziel:"gold"};
@@ -69,8 +69,7 @@ function neuesSpiel() {
   herde("hirsch", 8, 4, 40, 74); herde("schwein", 6, 3, 40, 74); herde("kuh", 4, 3, 40, 70); herde("schaf", 4, 4, 38, 70);
   for (let k = 0; k < 7; k++) { const p = ort(25, 72, 9); if (p) gruppe("wasser", p[0], p[1], 9, 2.2); }
   gruppe("baum", MITTE, MITTE, 25, 34); gruppe("baum", MITTE, MITTE, 220, 78); gruppe("reisig", MITTE, MITTE, 4, 5.5);
-  S.holz += 10 * funken(); S.essen += 10 * funken();
-  for (let i = 0; i < 3; i++) neuerBewohner(MITTE + (i - 1), MITTE + 1.3, null);
+  beginneStart();
 }
 
 const TYPEN = ["mutig","ängstlich","Spaßvogel","Schlafmütze"];
@@ -172,7 +171,7 @@ function sperrtEin(neu) {
   while (rand.length) { const [x, y] = rand.pop(); for (const [a, b] of schritte(x, y)) { const k = nr(x + a, y + b); if (!gesehen.has(k)) { gesehen.add(k); rand.push([x + a, y + b]); } } }
   const erreichbar = d => { const g = groesseVon(d); for (let j = -1; j <= g; j++) for (let i = -1; i <= g; i++) if (gesehen.has(nr(d.x + i, d.y + j))) return true; return false; };
   const eng = S.leute.some(l => { const x = Math.round(l.x), y = Math.round(l.y); return begehbar(x, y) && !gesehen.has(nr(x, y)); })
-    || S.dinge.some(d => (GEBAEUDE.includes(d.art) || d.art === "bau") && !erreichbar(d));
+    || S.dinge.some(d => (GEBAEUDE.includes(d.art) && d.art !== "ruine" || d.art === "bau") && !erreichbar(d));
   const draussen = [...gesehen].some(k => { const x = ((k + 2048) % 4096 + 4096) % 4096 - 2048, y = (k - x) / 4096; return Math.hypot(x - MITTE, y - MITTE) > 14; });
   nimm(neu);
   return eng || !draussen;
@@ -210,7 +209,7 @@ function plane(l) {
     }
     return null;
   }
-  if (nachts) return nachtTreiben(l);
+  if (nachts) return l.beruf && sammelZiel(l) || nachtTreiben(l);     // im Feuerschein geht das Leben weiter
   const darfBauen = !l.beruf || S.leute.every(o => o.beruf);
   if (l.beruf && darfBauen) { const eilt = naechstes(l, d => d.art === "bau" && !andereBei(l, "bauen", d.x, d.y), "bauen"); if (eilt) return eilt; }
   const kalt = !l.beruf && naechstes(l, d => d.art === "leuchtfeuer" && !d.an && !andereBei(l, "anzuenden", d.x, d.y), "anzuenden");
@@ -224,9 +223,11 @@ function plane(l) {
 // Am gemerkten Ort weiterarbeiten; ist er leer, das Nächstgelegene daneben.
 function sammelZiel(l) {
   const art = BERUFE[l.beruf].ziel;
-  if (art === "busch") { const j = jagdZiel(l); if (j) return j; }
-  const passt = d => (d.art === art || art === "busch" && (d.art === "beet" || d.art === "apfel" || d.art === "fischerhuette") || art === "baum" && d.art === "reisig") && istErntbar(d) && imLicht(d.x, d.y) && andereBei(l, "sammeln", d.x, d.y) < (["baum","reisig","beet","apfel"].includes(d.art) ? 1 : 3);
+  const nachts = nachtWert() > .5;
+  if (art === "busch" && !nachts) { const j = jagdZiel(l); if (j) return j; }
+  const passt = d => (d.art === art || art === "busch" && (d.art === "beet" || d.art === "apfel" || d.art === "fischerhuette") || art === "baum" && d.art === "reisig") && istErntbar(d) && imLicht(d.x, d.y) && (!nachts || sicher(d.x, d.y)) && andereBei(l, "sammeln", d.x, d.y) < (["baum","reisig","beet","apfel"].includes(d.art) ? 1 : 3);
   const o = l.ort;
+  if (nachts) return naechstes(l, passt, "sammeln");
   if (o) {
     const d = dingBei(o[0], o[1]);
     if (d && passt(d)) { const weg = wegNach(l, d.x, d.y, groesseVon(d)); if (weg) return {...auftrag("sammeln", d.x, d.y), weg}; }
@@ -273,7 +274,7 @@ function fertig(b) {
       b.art = b.was; b.ruhe = b.was === "beet" ? RUHE.beet : 0; delete b.was; delete b.fort; delete b.material;
       if (b.art === "huette") b.stufe ||= 1;
       if (b.art === "beet" || b.art === "fischerhuette") b.menge = VORRAT[b.art];
-      if (b.art === "stall") fuelleStall(b);
+      if (b.art === "stall" && !imStall(b).length) fuelleStall(b);
       if (b.art === "leuchtfeuer") b.an = false;
       melde((b.art === "huette" ? HAUS[b.stufe].name : BAUTEN[b.art].name) + " ist fertig.");
     }
@@ -292,7 +293,7 @@ function lebe(l, i, dt) {
 
   const t0 = l.tun;
   if (l.schreck > 0) { l.schreck -= dt; return; }          // vor Schreck erstarrt
-  if (t0 && nachtWert() > .6 && l.beruf !== "wache" && ["sammeln","anzuenden","bauen","werkeln","jagen"].includes(t0.art) && !t0.befehl) { l.tun = null; }
+  if (t0 && nachtWert() > .6 && l.beruf !== "wache" && ["sammeln","anzuenden","bauen","werkeln","jagen"].includes(t0.art) && !t0.befehl && !sicher(t0.x, t0.y)) { l.tun = null; }
   if (t0 && nachtWert() < .3 && t0.art === "nacht") l.tun = null;
   if (t0 && !["trinken","essen","schlafen","klo"].includes(t0.art) && ((l.durst < 8 && !t0.durstig) || (l.hunger < 8 && S.essen >= 3) || l.wach < 4)) {
     if (l.durst < 8 && !S.dinge.some(trinkbar)) t0.durstig = true; else l.tun = null;
@@ -303,6 +304,7 @@ function lebe(l, i, dt) {
   if (l.angst > 0) { l.angst -= dt; tempo = 2.6; }
   if (l.beruf === "wache" && nachtWert() > .5 && l.fackel > 0) l.fackel -= dt * 1.6 / (1 + .3 * stufeVon("fackeln"));
   if (l.beruf === "wache" && wacheKampf(l, dt, tempo)) return;
+  if (l.tun?.art === "angriff") { const z = feindMit(l.tun.ziel); if (z) return kaempfe(l, l.tun, z, dt, tempo); l.tun = null; return; }
   const a = l.tun, wx = MITTE + Math.cos(i * 2.4) * 1.5, wy = MITTE + Math.sin(i * 2.4) * 1.5;
   // Am Feuer: jeder hat seinen Platz im Ring.
   // Ist der eigene Platz verbaut, geht auch jeder andere am Feuer.
@@ -446,7 +448,7 @@ function schritt(dt) {
       if (!belegt(x, y) && !gebauterWeg(x, y)) { lege({art:"reisig", x, y, ruhe:0, menge:VORRAT.reisig}); break; }
     }
   }
-  nachtSchritt(dt); tierSchritt(dt);
+  nachtSchritt(dt); tierSchritt(dt); kampfSchritt(dt);
   if ((verblasst += dt) > 25) { verblasst = 0; for (const k in S.pfad) if (S.pfad[k] > 0 && --S.pfad[k] <= 0) delete S.pfad[k]; }
   S.leute.forEach((l, i) => lebe(l, i, dt));
 

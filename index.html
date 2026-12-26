@@ -26,6 +26,12 @@ button small{display:block;font-size:12.5px;opacity:.75;font-weight:500}
 .leiste small{opacity:.6;font-weight:500;font-size:12px}
 #karte{inset:auto;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:220px;height:112px;background:#1f1813f0;border:1.5px solid #c9a15a;border-radius:12px;z-index:1}
 @media (max-width:760px){#karte{width:136px;height:70px}}
+#startinfo{left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);padding:12px 18px;text-align:center;width:max-content;max-width:92vw;z-index:4}
+#startinfo[hidden]{display:none}
+body.start #rohstoffe,body.start #uhr,body.start #volk,body.start #aufgabe,body.start #frei,body.start #bauknopf,body.start #karte{display:none}
+body.start #meldung{top:110px}
+#rot{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px #c11818;opacity:0;transition:opacity .35s}
+#s-nein[hidden]{display:none}
 #volk{right:max(10px,env(safe-area-inset-right))}
 #volk button{min-height:28px;min-width:36px;padding:0 8px}
 #uhr{left:50%;transform:translateX(-50%)}
@@ -87,6 +93,8 @@ dialog .gruppe{margin-top:16px}
   <button id="menue" aria-label="Menü">☰</button>
 </div>
 <div id="aufgabe" class="tafel"><div class="klein" id="auf-nr"></div><b id="auf-titel"></b><div class="klein" id="auf-hilfe"></div><div class="fortschritt"><i id="auf-balken"></i></div><div id="warnung"></div></div>
+<div id="startinfo" class="tafel" hidden></div>
+<div id="rot"></div>
 <div id="meldung" class="tafel" role="status"></div>
 <button id="frei" class="rund"></button>
 <button id="bauknopf" class="rund">🔨<small>BAUEN</small></button>
@@ -104,6 +112,7 @@ dialog .gruppe{margin-top:16px}
     <div class="kopf"><b id="a-name"></b><button id="a-zu" aria-label="Auswahl schließen">✕</button></div>
     <div id="a-tun" class="klein"></div>
     <div class="reihe" id="a-balken" style="flex-wrap:nowrap">
+      <div class="balken">❤️<span><i id="a-leben" style="background:#e2473c"></i></span></div>
       <div class="balken">🍞<span><i id="a-hunger"></i></span></div>
       <div class="balken">💧<span><i id="a-durst"></i></span></div>
       <div class="balken">💤<span><i id="a-wach"></i></span></div>
@@ -124,9 +133,10 @@ dialog .gruppe{margin-top:16px}
   <p>Dein Feuer ist das Herz der Senke. Nur in seinem Licht kann gearbeitet und gebaut werden.</p>
   <p><b>Leute schicken:</b> Person antippen, dann Baum, Fels, Beeren, Gold oder Tier.</p>
   <p><b>Bauen:</b> Knopf unten rechts, Gebäude verschieben, mit ✓ bestätigen.</p>
+  <p><b>Nachts</b> ist nur der Feuerschein sicher. Wer draußen erwischt wird, kämpft, flieht oder stirbt. <b>Wachen</b> und <b>Bogenschützen</b> (am Wachhaus) beschützen euch und erobern Ruinen.</p>
   <p><b>Gebäude und Feuer</b> antippen, um dort etwas zu tun.</p>
   <p class="klein">Karte mit einem Finger schieben, mit zwei Fingern zoomen. Die Aufgabe links zeigt dir den nächsten Schritt.</p>
-  <div class="gruppe" style="display:flex;gap:8px;flex-wrap:wrap"><button id="weiter" class="an">Weiter</button><button id="nacht">🌙 Nacht ansehen</button><button id="neu">Neu beginnen</button></div>
+  <div class="gruppe" style="display:flex;gap:8px;flex-wrap:wrap"><button id="weiter" class="an">Weiter</button><button id="nacht">🌙 Nacht ansehen</button><button id="ton">🔊 Ton</button><button id="neu">Neu beginnen</button></div>
 </dialog>
 <script src="assets.js"></script>
 <script src="js/logik.js"></script>
@@ -136,6 +146,7 @@ dialog .gruppe{margin-top:16px}
 <script src="js/tiere.js"></script>
 <script src="js/bauten.js"></script>
 <script src="js/ausbau.js"></script>
+<script src="js/kampf.js"></script>
 <script src="js/aufgaben.js"></script>
 <script src="js/bedienung.js"></script>
 </body>

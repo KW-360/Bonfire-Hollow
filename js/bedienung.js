@@ -31,14 +31,14 @@ $("bauknopf").onclick = () => {
 };
 
 // Darf hier ein Stumpf oder Reisig weggeräumt werden?
-const raeumbar = d => !!d && (d.art === "stumpf" || d.art === "reisig");
+const raeumbar = d => !!d && (d.art === "stumpf" || d.art === "reisig" || d.art === "grab");
 const nahWasser = (x, y) => S.dinge.some(d => d.art === "wasser" && Math.hypot(d.x - x, d.y - y) <= 3.6);
 // Passt das Gebäude mit seiner Grundfläche hierhin?
 const frei = (x, y, art) => felder(x, y, BAUTEN[art].g).every(([a, b]) => (art !== "fischerhuette" || nahWasser(x, y)) && a >= 0 && b >= 0 && a < N && b < N && (art === "leuchtfeuer" ? amRand(a, b) : imLicht(a, b)) && (!belegt(a, b) || raeumbar(dingBei(a, b))) && !gebauterWeg(a, b) && !(BAUTEN[art].g > 1 && Math.hypot(a - MITTE, b - MITTE) < 2.2));
 const kann = k => reicht(BAUTEN[k]);
 function warumNicht() {
   const b = BAUTEN[wahl], {x, y} = plan;
-  if (!kann(wahl)) return "Dafür fehlt noch Material: " + preis(b);
+  if (!S.start && !kann(wahl)) return "Dafür fehlt noch Material: " + preis(b);
   if (felder(x, y, b.g).some(([a, c]) => !(wahl === "leuchtfeuer" ? amRand(a, c) : imLicht(a, c)))) return "Dort ist es zu dunkel.";
   if (wahl === "fischerhuette" && !nahWasser(x, y)) return "Die Fischerhütte muss direkt ans Wasser.";
   return frei(x, y, wahl) ? "" : "Da ist nicht genug Platz.";
@@ -75,12 +75,14 @@ function baue() {
   holeBauer(x, y);
   brichAb(); anzeige(); sichern();
 }
-$("s-ja").onclick = baue;
+$("s-ja").onclick = () => S.start ? startJa() : baue();
 $("s-nein").onclick = () => { brichAb(); anzeige(); };
 
 // Vorschau des Gebäudes auf dem Feld
 function maleVorschau() {
+  if (S.start === "ort") return;
   if (!wahl || !plan) { $("setzen").hidden = true; return; }
+  $("s-nein").hidden = !!S.start;
   const b = BAUTEN[wahl], gut = !warumNicht(), z = kam.z;
   g.save(); g.setTransform(DPR, 0, 0, DPR, 0, 0);
   for (const [a, c] of felder(plan.x, plan.y, b.g)) { const [u, v] = schirm(a, c); poly(gut ? "#8cff7a70" : "#ff5a4a80", [u, v - HH * z], [u + HB * z, v], [u, v + HH * z], [u - HB * z, v]); linie("#ffffffaa", 1.5, [u, v - HH * z], [u + HB * z, v], [u, v + HH * z], [u - HB * z, v], [u, v - HH * z]); }
@@ -127,6 +129,10 @@ function hausKnoepfe(d) {
   if (d.art === "wachhaus") {
     const n = S.leute.filter(l => l.beruf === "wache").length;
     liste.push({id:"h-wache", text:`🛡️ Wache einteilen<small>${n} von ${wachPlaetze()} · ⭐ ${S.xp}</small>`, aus:n >= wachPlaetze(), tun:() => wacheEinteilen(1)});
+    const schuetzen = S.leute.filter(l => l.beruf === "wache" && l.bogen).length, kosten = {holz:20, gold:10};
+    const kandidat = S.leute.find(l => l.beruf === "wache" && !l.bogen) || (n < wachPlaetze() && (S.leute.find(l => !l.beruf) || S.leute.find(l => l.beruf !== "wache")));
+    liste.push({id:"h-bogen", text:`🏹 Bogenschütze<small>${preis(kosten)} · ${schuetzen} im Dienst</small>`, aus:!kandidat || !reicht(kosten), tun:() => { zahle(kosten); Object.assign(kandidat, {beruf:"wache", bogen:true, tun:null, pause:0, last:null, traegt:false, ort:null}); melde(kandidat.name + " schießt jetzt mit dem Bogen."); sichern(); }});
+    if (n) liste.push({id:"h-alle", text:"⚔️ Wachen wählen<small>zum Losschicken</small>", tun:() => { schliesseBlaetter(); gewaehlte = S.leute.filter(l => l.beruf === "wache"); gewaehlt = gewaehlte[0] || null; $("auswahl").hidden = !gewaehlt; }});
     if (n) liste.push({text:"Wache entlassen<small>wird wieder frei</small>", tun:() => wacheEinteilen(-1)});
   }
   if (d.art !== "brunnen" && d.art !== "leuchtfeuer") liste.push({text:"👀 Hineinschauen<small>wer ist drin?</small>", tun:() => { schliesseBlaetter(); oeffne(d); }});
@@ -159,6 +165,7 @@ function zeigeAuswahl() {
   $("a-name").textContent = viele ? gewaehlte.length + " Bewohner" : `${l.name} · ${l.typ}`;
   $("a-tun").textContent = viele ? gewaehlte.map(o => o.name).join(", ") : (l.beruf ? SAMMELT[l.beruf] + ": " : "") + was + (l.last ? ` · trägt ${l.menge || ""}` : "");
   $("a-balken").style.display = viele ? "none" : "";
+  $("a-leben").style.width = 100 * (l.leben ?? maxLeben(l)) / maxLeben(l) + "%";
   for (const k of ["hunger","durst","wach"]) { const w = l[k] ?? 100, b = $("a-" + k); b.style.width = w + "%"; b.style.background = w < 30 ? "#e0553d" : "#8fc25a"; }
 }
 
@@ -191,6 +198,7 @@ function maleKarte() {
   for (const d of S.dinge) if (KARTENFARBE[d.art]) punkt(d.x, d.y, KARTENFARBE[d.art], 3); else if (GEBAEUDE.includes(d.art) || d.art === "bau") punkt(d.x, d.y, "#e8743a", 6);
   punkt(MITTE, MITTE, "#ffb020", 8);
   for (const l of S.leute) punkt(l.x, l.y, "#fff", 4);
+  for (const d of S.dinge) if (d.art === "ruine") punkt(d.x, d.y, d.leer ? "#8a8a8a" : "#c06bff", 9);
   for (const m of MONSTER) punkt(m.x, m.y, "#ff2a2a", 6);
   const ecken = [[0,0],[W,0],[W,H],[0,H]].map(([a, b]) => kp(...welt(a, b)));
   kg.strokeStyle = "#fff"; kg.lineWidth = 2; kg.beginPath(); for (const p of ecken) kg.lineTo(...p); kg.closePath(); kg.stroke();
@@ -207,7 +215,8 @@ function befiehl(x, y) {
   let d = dingBei(x, y);
   if (d && (GEBAEUDE.includes(d.art) || d.art === "bau")) { x = d.x; y = d.y; }
   const feuer = Math.hypot(x - MITTE, y - MITTE) < 1;
-  if (!imLicht(x, y) && !(d?.art === "bau" && d.was === "leuchtfeuer")) return melde("Dorthin traut sich niemand. Baue erst ein Leuchtfeuer in die Nähe.");
+  const nurWachen = gewaehlte.every(l => l.beruf === "wache") && !d;
+  if (!nurWachen && !imLicht(x, y) && !(d?.art === "bau" && d.was === "leuchtfeuer")) return melde("Dorthin traut sich niemand. Baue erst ein Leuchtfeuer in die Nähe.");
   let text = "";
   for (const l of gewaehlte) {
     let a;
@@ -238,7 +247,12 @@ const anPunkt = (px, py) => S.leute.find(l => {
 });
 function tippe(px, py) {
   const [wx, wy] = welt(px, py);
+  if (S.start) { startTippe(px, py); return; }
   if (wahl) { setzeAuf(px, py); return anzeige(); }
+  const feind = feindBei(px, py);
+  if (feind) return schickeAngriff(feind);
+  const ruine = ruineBei(px, py);
+  if (ruine && !anPunkt(px, py)) return tippeRuine(ruine);
   const l = anPunkt(px, py);
   if (l) { waehle(l); return anzeige(); }
   const tier = tierBei(px, py);
@@ -295,32 +309,35 @@ canvas.addEventListener("wheel", e => { e.preventDefault(); zoome(e.deltaY < 0 ?
 function gebaeudeBei(px, py) {
   for (const hoch of [0, 30, 60]) {
     const d = dingBei(...welt(px, py + hoch * kam.z).map(Math.round));
-    if (d && d.art !== "leuchtfeuer" && GEBAEUDE.includes(d.art)) return d;
+    if (d && d.art !== "leuchtfeuer" && d.art !== "ruine" && GEBAEUDE.includes(d.art)) return d;
   }
   return null;
 }
+const tonKnopf = () => $("ton").textContent = stumm ? "🔇 Ton aus" : "🔊 Ton an";
+$("ton").onclick = () => { stumm = !stumm; try { localStorage.setItem("bonfire-hollow-stumm", stumm ? "1" : "0"); } catch {} tonKnopf(); };
+tonKnopf();
 $("menue").onclick = () => $("info").showModal();
 $("essen-knopf").onclick = () => melde(essenText());
 $("weiter").onclick = () => $("info").close();
-$("nacht").onclick = () => { S.zeit = Math.floor((S.zeit || 0) / 290) * 290 + 165; MONSTER.length = 0; spawnUhr = 6; $("info").close(); melde("Es wird Nacht …"); };
+$("nacht").onclick = () => { if (S.start) return $("info").close(); S.zeit = Math.floor((S.zeit || 0) / 290) * 290 + 165; MONSTER.length = 0; spawnUhr = 6; $("info").close(); melde("Es wird Nacht …"); };
 $("neu").onclick = () => {
   if (!confirm("Wirklich neu beginnen? Dein Spielstand wird gelöscht.")) return;
-  neuesSpiel(); brichAb(); schliesseBlaetter(); waehle(null); zumLager(); sichern(); anzeige(); $("info").close();
+  neuesSpiel(); schliesseBlaetter(); gewaehlte = []; gewaehlt = null; $("auswahl").hidden = true; sichern(); anzeige(); startText(); $("info").close();
 };
 
 /* ---------- Ablauf ---------- */
 function bild(ms) {
   const dt = Math.min(.1, (ms - alt) / 1000 || 0); alt = ms; uhr = ms / 1000;
-  if (!$("info").open) { schritt(dt); seitSichern += dt; }
+  if (!$("info").open && !S.start) { schritt(dt); seitSichern += dt; }
   if ((kartenUhr += dt) > .4) { kartenUhr = 0; maleKarte(); }
   if (seitSichern > 10) { seitSichern = 0; sichern(); }
-  zeichne(ms / 1000); maleVorschau(); maleZeiger(); anzeige(); warneNacht(); zeichneInnen();
+  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleZeiger(); } anzeige(); startText(); warneNacht(); zeichneInnen();
   requestAnimationFrame(bild);
 }
 addEventListener("resize", groesse);
 addEventListener("pagehide", sichern);
 document.addEventListener("visibilitychange", () => { if (document.hidden) sichern(); });
 const bekannt = laden();
-groesse(); anzeige();
+groesse(); if (S.start) beginneStart(); else zumLager(); anzeige(); startText();
 if (!bekannt) $("info").showModal();
 requestAnimationFrame(bild);

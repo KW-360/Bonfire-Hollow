@@ -29,7 +29,7 @@ function weiterziehen() {
   const n = funkenJetzt();
   if (!confirm(`Weiterziehen? Du beginnst neu und behältst ${n} Funken. Jeder Funke macht für immer 4 % schneller und gibt 10 Holz und Essen zum Start.`)) return;
   try { localStorage.setItem(FUNKEN_KEY, funken() + n); } catch { return melde("Die Funken lassen sich hier nicht speichern."); }
-  neuesSpiel(); brichAb(); schliesseBlaetter(); waehle(null); zumLager(); sichern();
+  neuesSpiel(); schliesseBlaetter(); gewaehlte = []; gewaehlt = null; $("auswahl").hidden = true; sichern(); startText();
   melde(`Neues Land. Du trägst ${funken()} Funken bei dir.`);
 }
 

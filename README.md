@@ -25,3 +25,5 @@ Rohstoffe (Holz, Nahrung, Stein, Gold) sind endlich. Mit Leuchtfeuern am Rand de
 Nahrung: Beeren, Äpfel, Weizen (mit Mühle und Bäckerei als Brot), Fisch, Jagdwild und Tiere im Stall. Abwechslung macht die Bewohner schneller.
 
 Häuser bilden neue Bewohner aus, Lager, Wachhaus und Feuer bieten Verbesserungen in Stufen. Ab Feuerstufe 3 kann man weiterziehen: neu beginnen und Funken mit dauerhaftem Bonus behalten.
+
+Am Anfang wählst du den Platz für dein Feuer. Nachts ist nur der Feuerschein sicher. Wachen und Bogenschützen verteidigen das Dorf und erobern Ruinen.

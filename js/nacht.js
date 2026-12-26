@@ -13,57 +13,9 @@ function erschrecke(l, sekunden) {
 
 function nachtSchritt(dt) {
   for (const l of S.leute) if (l.spass) { l.spass.lacht -= dt; l.spass.liegt -= dt; }
-  if (!dunkel()) { for (const m of MONSTER) effekt({art:"staub", x:m.x, y:m.y, g:.7}); MONSTER.length = 0; spawnUhr = 4; return; }
-  if ((spawnUhr -= dt) <= 0 && MONSTER.length < Math.min(8, 2 + Math.floor(S.leute.length / 4))) {
-    spawnUhr = 7 + Math.random() * 6;
-    const w = Math.random() * 6.283;
-    let r = radius() + .5;
-    while (imLicht(MITTE + Math.cos(w) * r, MITTE + Math.sin(w) * r) && r < 30) r += 1;
-    r += 1;
-    const art = Math.random() < .35 ? "wurzel" : "schatten";
-    MONSTER.push({x:MITTE + Math.cos(w) * r, y:MITTE + Math.sin(w) * r, art, leben:art === "wurzel" ? 5 : 3, weh:0, zurueck:0, n:Math.random() * 9});
-  }
-  for (const m of MONSTER) {
-    m.weh -= dt; m.zurueck -= dt;
-    let zx = MITTE, zy = MITTE, nah = 9;
-    for (const l of S.leute) if (wach(l) && l.beruf !== "wache") { const e = Math.hypot(l.x - m.x, l.y - m.y); if (e < nah) { nah = e; zx = l.x; zy = l.y; } }
-    let dx = zx - m.x, dy = zy - m.y;
-    if (m.zurueck > 0 || vomFeuer(m.x, m.y) < radius() * .55) { dx = m.x - MITTE; dy = m.y - MITTE; }     // das große Feuer mögen sie nicht
-    const e = Math.hypot(dx, dy) || 1, v = (imLicht(m.x, m.y) ? .55 : 1.1) * (m.art === "wurzel" ? .75 : 1) * dt;
-    m.x += dx / e * v; m.y += dy / e * v;
-    for (const l of S.leute) if (wach(l) && l.beruf !== "wache" && Math.hypot(l.x - m.x, l.y - m.y) < .8 && m.zurueck <= 0) {
-      erschrecke(l, 2.2); l.angst = 5; l.wach = Math.max(5, l.wach - 15); l.last = null; l.tun = {art:"nacht", was:"waermen", x:MITTE, y:MITTE, zeit:0, dauer:12}; m.zurueck = 3;
-    }
-  }
+  monsterSchritt(dt);
   // Ein Rascheln im Dunkeln
   if ((raschelUhr -= dt) <= 0) { raschelUhr = 14 + Math.random() * 14; for (const l of S.leute) if (l.tun?.art === "nacht") erschrecke(l, 1.3); }
-}
-
-// Wachen greifen an. true = sie sind damit beschäftigt.
-function wacheKampf(l, dt, tempo) {
-  if (!dunkel() || l.wach <= 4) return false;
-  let ziel = null, nah = 9;
-  for (const m of MONSTER) { const e = Math.hypot(m.x - l.x, m.y - l.y); if (e < nah) { nah = e; ziel = m; } }
-  if (!ziel) { if (l.tun?.kampf) l.tun = null; return false; }
-  if (!l.tun?.kampf) l.tun = {art:"wachen", kampf:true, x:Math.round(l.x), y:Math.round(l.y), zeit:0};
-  const a = l.tun;
-  if (nah > 1) {
-    a.da = false; const v = tempo * 1.15 * dt;
-    const nx = l.x + (ziel.x - l.x) / nah * v, ny = l.y + (ziel.y - l.y) / nah * v;
-    if (begehbar(Math.round(nx), Math.round(ny))) { l.x = nx; l.y = ny; }
-    else { if (begehbar(Math.round(nx), Math.round(l.y))) l.x = nx; else if (begehbar(Math.round(l.x), Math.round(ny))) l.y = ny; }
-    return true;
-  }
-  a.da = true;
-  const takt = .8 / (1 + .15 * stufeVon("drill")), vorher = Math.floor(a.zeit / takt); a.zeit += dt;
-  if (Math.floor(a.zeit / takt) > vorher) {
-    ziel.leben -= 1 + .35 * stufeVon("waffen"); ziel.weh = .25; ziel.zurueck = .5; effekt({art:"splitter", x:ziel.x, y:ziel.y, was:"fels"});
-    if (ziel.leben <= 0) {
-      MONSTER.splice(MONSTER.indexOf(ziel), 1); const lohn = ziel.art === "wurzel" ? 3 : 2; S.xp += lohn; S.gold += 1;
-      effekt({art:"staub", x:ziel.x, y:ziel.y, g:.8}); effekt({art:"text", x:l.x, y:l.y, text:`+${lohn} ⭐ +1 🪙`});
-    }
-  }
-  return true;
 }
 
 /* Was die Leute abends tun */
@@ -115,6 +67,6 @@ function maleMonster(m, u, v) {
 // Leuchtende Augen: die der Monster und ab und zu ein Paar im Wald.
 function maleAugen() {
   const augen = (x, y, hoch, c, a) => { const [px, py] = schirm(x, y), z = kam.z, b = py - hoch * z; schein(px, b, 16 * z, `rgba(${c},${.5 * a})`); for (const s of [-1, 1]) oval(px + s * 5 * z, b, 2.6 * z, 1.8 * z, `rgba(${c},${a})`); };
-  for (const m of MONSTER) augen(m.x, m.y, (m.art === "wurzel" ? 36 : 28) - 4 - Math.sin(t * 4 + m.n) * 3, m.art === "wurzel" ? "150,255,90" : "255,70,60", nacht);
+  for (const m of MONSTER) augen(m.x, m.y, (m.art === "wurzel" ? 36 : m.art === "hund" ? 18 : m.art === "riese" ? 70 : 28) - 4 - Math.sin(t * 4 + m.n) * 3, m.art === "wurzel" ? "150,255,90" : "255,70,60", nacht);
   for (let i = 0; i < 5; i++) { const p = (t * .11 + i * .37) % 1; if (p > .35) continue; const k = Math.floor(t * .11 + i * .37), w = k * 2.4 + i * 1.3, r = radius() + 2.5 + (k + i) % 3; augen(MITTE + Math.cos(w) * r, MITTE + Math.sin(w) * r, 14, "255,214,90", nacht * Math.sin(p / .35 * 3.14)); }
 }
