@@ -187,6 +187,7 @@ function volkSchritt() {
 
 /* ----- Seltene Schätze draußen: Mondholz und Mithril ----- */
 const SELTENES = {mondbaum:["mondholz", "Mondbaum", "Elfenholz, das im Dunkeln leuchtet."], mithrilader:["mithril", "Mithrilader", "Das härteste Metall der Zwerge."]};
+for (const [a, [, name, text]] of Object.entries(SELTENES)) { BAUTEN[a] = {name, bild:a === "mondbaum" ? "🌙" : "🔷", g:1}; TEXTE_STADT[a] = text + " Schicke Soldaten hin, sie sammeln es. Mit einem Außenposten geht es von selbst."; }
 platzhalter.mondbaum = vorlage(160, 200, 80, 170, () => { oval(0, 4, 42, 16, "#0005"); linie("#5a5a78", 14, [0, 0], [-4, -60], [6, -96]); linie("#5a5a78", 7, [-4, -50], [-34, -86]); linie("#5a5a78", 7, [2, -68], [34, -100]); for (const [x, y, r] of [[-36,-98,24],[34,-112,24],[4,-130,32],[-12,-104,22],[20,-90,18]]) { oval(x, y, r, r * .85, "#6fa8d8"); oval(x - 6, y - 7, r * .55, r * .45, "#c8ecff"); } for (const [x, y] of [[-30,-70],[28,-76],[0,-152]]) { oval(x, y, 10, 10, "#bfe8ff44"); oval(x, y, 3, 3, "#fff"); } });
 platzhalter.mithrilader = vorlage(160, 160, 80, 120, () => { oval(0, 6, 56, 22, "#0005"); poly("#6f6c74", [-54, 8], [-40, -40], [-8, -62], [26, -46], [56, 4], [10, 26]); poly("#8a8792", [-40, -40], [-8, -62], [26, -46], [-6, -22]); for (const [x, y, s] of [[-24,-30,1],[8,-50,1.4],[28,-14,.9],[-2,2,.8]]) { poly("#7ae0ff", [x - 9 * s, y], [x, y - 22 * s], [x + 9 * s, y], [x, y + 7 * s]); poly("#e0faff", [x, y - 22 * s], [x + 9 * s, y], [x, y + 7 * s]); } });
 const altDingBild = maleDing;
@@ -205,7 +206,7 @@ function seltenSchritt(dt) {
   if ((seltenUhr += dt) < 6) return; seltenUhr = 0;
   for (const d of S.dinge) {
     const s = SELTENES[d.art]; if (!s) continue;
-    const n = Math.min(3, (S.armee || []).filter(u => Math.hypot(u.x - d.x, u.y - d.y) < 4.5).length); if (!n) continue;
+    const n = Math.min(3, (S.armee || []).filter(u => Math.hypot(u.x - d.x, u.y - d.y) < 4.5).length); if (!n || d.posten) continue;
     gib(s[0], n); effekt({art:"text", x:d.x, y:d.y, text:`+${n} ${MAT[s[0]][1]}`});
     if (!S.seltenGesehen) { S.seltenGesehen = true; melde(`${MAT[s[0]][1]} ${MAT[s[0]][0]}! Solange Soldaten hier stehen, sammeln sie es.`); }
   }

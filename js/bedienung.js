@@ -14,8 +14,8 @@ const knopf = (text, tun, klasse = "") => { const b = document.createElement("bu
 const preis = k => [k.holz && k.holz + " 🪵", k.essen && k.essen + " 🍞", k.stein && k.stein + " 🪨", k.gold && k.gold + " 🪙", k.xp && k.xp + " ⭐", ...Object.keys(MAT).map(m => k[m] && k[m] + " " + MAT[m][1])].filter(Boolean).join(" · ");
 
 /* ---------- Baumenü und Platzieren ---------- */
-const GRUPPEN = {Wohnen:["huette","herrenhaus","weg","garten","brunnen","latrine"], Nahrung:["kornspeicher","beet","fischerhuette","jagdhuette","stall","muehle","baeckerei","imkerei","winzer"], Rohstoffe:["holzlager","erzlager","holzhain","steinmine","goldmine","steinmetz"], Industrie:["saegewerk","gerberei","koehlerei","eisenmine","ziegelei","weberei","kristallmine","manaquelle","stahlwerk","zahnradwerk","reaktor","chipfabrik","plasmawerk"], Handwerk:["lager","werkbank","schmiede","toepferei","schneiderei"], Völker:["elfenhain","zwergenhalle"], Stadt:["taverne","markt","kirche","heiler","schule","denkmal","badehaus","bibliothek","rathaus","kathedrale"], Kampf:["stachel","oelfass","mine","wachhaus","kaserne","palisade","mauer","tor","wachturm","feuerschale","magierturm","leuchtfeuer"]};
-const REITERBILD = {Wohnen:"🏠", Nahrung:"🍞", Rohstoffe:"🪵", Handwerk:"🔨", Industrie:"🏭", Stadt:"🏛️", Völker:"🧝", Kampf:"⚔️"};
+const GRUPPEN = {Wohnen:["huette","herrenhaus","weg","garten","brunnen","latrine"], Nahrung:["kornspeicher","beet","fischerhuette","jagdhuette","stall","muehle","baeckerei","imkerei","winzer"], Rohstoffe:["holzlager","erzlager","holzhain","steinmine","goldmine","steinmetz"], Industrie:["saegewerk","gerberei","koehlerei","eisenmine","ziegelei","weberei","kristallmine","manaquelle","stahlwerk","zahnradwerk","reaktor","chipfabrik","plasmawerk"], Handwerk:["lager","werkbank","schmiede","toepferei","schneiderei"], Völker:["elfenhain","zwergenhalle"], Wunder:["steinkreis","halle","weltenbaum","uhrwerk","sternentor"], Stadt:["taverne","markt","kirche","heiler","schule","denkmal","badehaus","bibliothek","rathaus","kathedrale"], Kampf:["stachel","oelfass","mine","wachhaus","kaserne","palisade","mauer","tor","wachturm","feuerschale","magierturm","leuchtfeuer"]};
+const REITERBILD = {Wohnen:"🏠", Nahrung:"🍞", Rohstoffe:"🪵", Handwerk:"🔨", Industrie:"🏭", Stadt:"🏛️", Völker:"🧝", Wunder:"🌟", Kampf:"⚔️"};
 let reiter = "Wohnen", plan = null;
 for (const name of Object.keys(GRUPPEN)) { const e = knopf(`${REITERBILD[name]} ${name}`, () => { reiter = name; zeigeKarten(); anzeige(); }); e.dataset.g = name; $("reiter").append(e); }
 const imMenue = () => GRUPPEN[reiter].filter(k => (AB[k] || 0) < EPOCHEN.length);   // spätere Zeitalter erst, wenn es sie gibt
@@ -31,7 +31,7 @@ function schliesseBlaetter() { $("haus").hidden = true; hausDing = null; }
 const raeumbar = d => !!d && (d.art === "stumpf" || d.art === "reisig" || d.art === "grab");
 const nahWasser = (x, y) => S.dinge.some(d => d.art === "wasser" && Math.hypot(d.x - x, d.y - y) <= 3.6);
 // Passt das Gebäude mit seiner Grundfläche hierhin?
-const frei = (x, y, art) => minenOrt(x, y, art) && felder(x, y, BAUTEN[art].g).every(([a, b]) => (art !== "fischerhuette" || nahWasser(x, y)) && a >= 0 && b >= 0 && a < N && b < N && amRand(a, b) && (!belegt(a, b) || raeumbar(dingBei(a, b))) && !gebauterWeg(a, b) && !(BAUTEN[art].g > 1 && Math.hypot(a - MITTE, b - MITTE) < 2.2));
+let frei = (x, y, art) => minenOrt(x, y, art) && felder(x, y, BAUTEN[art].g).every(([a, b]) => (art !== "fischerhuette" || nahWasser(x, y)) && a >= 0 && b >= 0 && a < N && b < N && amRand(a, b) && (!belegt(a, b) || raeumbar(dingBei(a, b))) && !gebauterWeg(a, b) && !(BAUTEN[art].g > 1 && Math.hypot(a - MITTE, b - MITTE) < 2.2));
 const kann = k => reicht(BAUTEN[k]);
 function warumNicht() {
   const b = BAUTEN[wahl], {x, y} = plan;
@@ -114,6 +114,7 @@ function wacheEinteilen(richtung) {
   melde(richtung > 0 ? l.name + " hält jetzt Wache." : l.name + " ist wieder frei.");
 }
 function hausKnoepfe(d) {
+  if (typeof d === "object" && SELTENES[d.art]) return postenKnoepfe(d);
   if (d === "haendler") return haendlerKnoepfe();
   const liste = [];
   const abriss = () => ({id:"h-weg", text:abrissWahl === d ? "❗ Wirklich abreißen?<small>noch einmal tippen</small>" : `🗑️ Abreißen<small>${preis(abrissWert(d)) || "Platz frei"}</small>`, klasse:"weg", tun:() => reisseAb(d)});
@@ -316,6 +317,8 @@ function tippe(px, py) {
   const ziel = !unbekannt && dingBei(...welt(px, py + 30 * kam.z).map(Math.round));
   if (ziel?.art === "nest" && !ziel.leer && gewaehlt) { const f = S.feinde.find(f => f.nest === ziel.x * 1000 + ziel.y); if (f) return schickeAngriff(f); }
   if (ziel?.art === "dorf") return melde(ziel.leer ? "Hier ist niemand mehr." : "Ein verlassenes Dorf. Schicke eine Wache hin.");
+  const selten = !gewaehlt && !unbekannt && (SELTENES[ziel?.art] ? ziel : SELTENES[dingBei(Math.round(wx), Math.round(wy))?.art] && dingBei(Math.round(wx), Math.round(wy)));
+  if (selten) { oeffneHaus(selten); return anzeige(); }
   const wand = !gewaehlt && dingBei(Math.round(wx), Math.round(wy));
   if (wand && (MAUERLEBEN[wand.art] || wand.art === "bau")) { oeffneHaus(wand); return anzeige(); }
   if (!gewaehlt && menue) { menue = null; return anzeige(); }

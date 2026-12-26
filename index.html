@@ -150,6 +150,16 @@ body.start #dock{display:none}
 #faehig span{display:block;font-size:28px}
 #faehig small{font-size:11px}
 #faehig button:disabled{opacity:.45}
+#ereignis{position:fixed;right:max(10px,env(safe-area-inset-right));top:150px;z-index:3;width:290px;padding:14px}
+#ereignis[hidden]{display:none}
+#ereignis h2{margin:0 0 6px;font-size:18px}
+#er-knoepfe{display:flex;flex-direction:column;gap:8px}
+#er-knoepfe button{height:auto;min-height:46px;padding:6px}
+#wetter{position:fixed;inset:0;pointer-events:none;z-index:1}
+body[data-nacht="blutmond"] #wetter{background:radial-gradient(ellipse at 50% 40%,transparent 35%,rgba(150,0,0,.45))}
+body[data-nacht="nebelnacht"] #wetter{background:radial-gradient(ellipse at 50% 50%,transparent 18%,rgba(170,185,200,.55) 75%)}
+body[data-nacht="gewitter"] #wetter{background:repeating-linear-gradient(105deg,transparent 0 22px,rgba(170,200,255,.16) 22px 24px);animation:regen .35s linear infinite}
+@keyframes regen{to{background-position:-40px 150px}}
 </style>
 </head>
 <body>
@@ -174,6 +184,8 @@ body.start #dock{display:none}
 <div id="meldung" class="tafel" role="status"></div>
 <button id="frei" class="rund"></button>
 <div id="dock"></div>
+<div id="ereignis" class="tafel" hidden><h2 id="er-titel"></h2><p id="er-text"></p><div id="er-knoepfe"></div></div>
+<div id="wetter"></div>
 <div id="faehig" hidden></div>
 <button id="einteilen" class="tafel">👥 Alle einteilen</button>
 <div id="neu-kasten" class="tafel" hidden><span id="neu-text"></span><button id="neu-zeig" class="an">Zeig mir</button><button id="neu-ok" aria-label="Schließen">✕</button></div>
@@ -221,7 +233,7 @@ body.start #dock{display:none}
 </dialog>
 <dialog id="power"><h1 id="power-titel">Wähle eine Karte</h1><div id="power-karten"></div></dialog>
 <dialog id="modus"><h1>Wie willst du spielen?</h1><div id="modus-karten"></div></dialog>
-<dialog id="ende"><h1 id="ende-titel"></h1><div id="ende-zahlen"></div><p id="ende-funken"></p><div id="ende-boni"></div><button id="ende-neu" class="an" style="width:100%;margin-top:12px">Neue Runde</button></dialog>
+<dialog id="ende"><h1 id="ende-titel"></h1><div id="ende-zahlen"></div><p id="ende-funken"></p><div id="ende-boni"></div><p id="ende-erfolge" style="font-size:22px"></p><button id="ende-neu" class="an" style="width:100%;margin-top:12px">Neue Runde</button></dialog>
 <dialog id="info">
   <h1>Bonfire Hollow</h1>
   <p>Dein Feuer ist das Herz der Senke. Nur in seinem Licht kann gearbeitet und gebaut werden.</p>
@@ -261,6 +273,7 @@ body.start #dock{display:none}
 <script src="js/textur.js"></script>
 <script src="js/aufgaben.js"></script>
 <script src="js/voelker.js"></script>
+<script src="js/zeitalter.js"></script>
 <script src="js/menue.js"></script>
 <script src="js/bedienung.js"></script>
 </body>

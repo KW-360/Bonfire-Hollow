@@ -36,6 +36,7 @@ function zeigeEnde() {
     const voll = bonus(k) >= max, e_ = knopf(`<span>${b}</span><b>${n} ${bonus(k) || ""}</b><small>${h}</small><small>${voll ? "voll" : bonusPreis(k) + " ✨"}</small>`, () => kaufeBonus(k));
     e_.disabled = voll || funken() < bonusPreis(k); return e_;
   }));
+  const e2 = erfolge(); document.getElementById("ende-erfolge").innerHTML = `<b>Erfolge ${Object.keys(e2).length}/${Object.keys(ERFOLGE).length}</b><br>` + Object.entries(ERFOLGE).map(([k, v]) => `<span title="${v[1]}" style="opacity:${e2[k] ? 1 : .2}">${v[0]}</span>`).join(" ");
   const d = document.getElementById("ende"); if (!d.open) d.showModal();
 }
 function neueRunde() {
@@ -90,6 +91,8 @@ function feldSchritt(dt) {
 
 /* ----- Neuigkeiten: blinken, bis man hingeschaut hat ----- */
 const NEUES = [
+  {k:"wunder", wenn:() => epoche() >= 1 && !Object.keys(WUNDER).some(hatWunder), text:"Du kannst ein <b>Weltwunder</b> bauen: Bauen ➜ Wunder.", ziel:"d-bauen"},
+  {k:"posten", wenn:() => S.dinge.some(d => SELTENES[d.art] && erkundet(d.x, d.y)) && epoche() >= 1, text:"Seltene Schätze antippen: dort kannst du einen <b>Außenposten</b> errichten.", ziel:"d-armee"},
   {k:"faehig", wenn:() => !document.getElementById("faehig").hidden, text:"Dein Held hat <b>Fähigkeiten</b>: links antippen!", ziel:"f-meteor"},
   {k:"voelker", wenn:() => epoche() >= 1 && !hatBau("elfenhain"), text:"Die <b>Elfen</b> suchen eine Heimat: Bauen ➜ Völker ➜ Elfenhain.", ziel:"d-bauen"},
   {k:"zwerge", wenn:() => epoche() >= 2 && !hatBau("zwergenhalle"), text:"Die <b>Zwerge</b> klopfen an: baue die Zwergenhalle.", ziel:"d-bauen"},
@@ -133,6 +136,7 @@ function rundeSchritt(dt) {
   if (S.auto && (autoUhr += dt) > 4) { autoUhr = 0; if (unbeschaeftigt().some(l => !l.tun?.befehl)) einteilen(false); }
   const st = S.stat ||= {wellen:0, besiegt:0, groesste:0, leute:0};
   st.leute = Math.max(st.leute, S.leute.length);
+  if (S.glut <= 0 && imAlarm() && pow("phoenix") > (S.phoenix || 0)) { S.phoenix = (S.phoenix || 0) + 1; S.glut = 70; effekt({art:"lodern", x:MITTE + .5, y:MITTE + .5}); melde("🔥 Phönixfeuer! Die Flamme entfacht sich neu."); ton("sieg"); }
   if (sanft()) S.glut = Math.max(S.glut, 15);
   else if (S.glut <= 0 && imAlarm()) { if ((S.aus = (S.aus || 0) + dt) > 5) rundeEnde("feuer"); }
   else S.aus = 0;

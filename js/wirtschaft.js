@@ -46,7 +46,7 @@ function werkSchritt(dt) {
   for (const d of S.dinge) {
     const w = WERKE[d.art]; if (!w) continue;
     const n = arbeiter(d).filter(a => a.tun?.art === "werkeln" && a.tun.da).length; if (!n) { d.stockt = null; continue; }
-    if ((d.takt = (d.takt || 0) + dt * n * (1 + .2 * stufeVon("verarbeiten"))) < w[6]) continue;
+    if ((d.takt = (d.takt || 0) + dt * n * (1 + .2 * stufeVon("verarbeiten")) * (hatWunder("uhrwerk") ? 2 : 1)) < w[6]) continue;
     const fehlt = Object.entries(w[7]).find(([k, v]) => hab(k) < v);
     if (fehlt) { d.stockt = fehlt[0]; continue; }
     d.takt = 0; d.stockt = null;

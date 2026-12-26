@@ -245,7 +245,7 @@ function herzSchritt(dt) {
   turmUhr = 0;
   for (const d of S.dinge) if ((d.art === "wachturm" || d.art === "magierturm") && arbeiter(d).some(l => l.tun?.da)) {
     const magie = d.art === "magierturm", z = feinde().find(m => Math.hypot(m.x - d.x, m.y - d.y) < (magie ? 9 : 7.5)); if (!z) continue;
-    effekt({art:"pfeil", x:d.x, y:d.y, zx:z.x, zy:z.y}); ton("pfeil"); triff(z, ((magie ? 4 : 1.6) + .25 * stufeVon("waffen")) * (1 + .25 * stufeVon("tuerme")) * (1 + .4 * pow("turm")) * stufenKraft(d) * kraft(), {x:d.x, y:d.y}); if (magie) effekt({art:"staub", x:z.x, y:z.y, g:.6});
+    effekt({art:epoche() >= 6 ? "laser" : "pfeil", x:d.x, y:d.y, zx:z.x, zy:z.y}); ton("pfeil"); triff(z, ((magie ? 4 : 1.6) + .25 * stufeVon("waffen")) * (1 + .25 * stufeVon("tuerme")) * (1 + .4 * pow("turm")) * stufenKraft(d) * (1 + epoche() * epoche() * .35) * kraft(), {x:d.x, y:d.y}); if (magie) effekt({art:"staub", x:z.x, y:z.y, g:.6});
   }
 }
 // Leere Arbeitsplätze melden sich.

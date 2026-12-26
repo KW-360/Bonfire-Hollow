@@ -27,7 +27,7 @@ neuUp("tuerme", "kampf", "Turmgeschosse", "🏹", "Türme +25 % Schaden", {stein
 neuUp("mauern", "kampf", "Festes Mauerwerk", "🧱", "+30 % Leben für Mauern und Häuser", {stein:60});
 neuUp("beute", "kampf", "Beutezug", "💰", "+25 % Gold je Gegner", {gold:30, xp:5});
 neuUp("licht", "feuer", "Feuerschein", "🔆", "Licht reicht 1 Feld weiter", {holz:80, stein:40}, 10);
-const ertrag = k => (1 + .08 * bonus("ertrag")) * (1 + .25 * stufeVon("e_" + k)) * (1 + .3 * pow("ernte")) * (meilen() >= 4 ? 1.5 : 1);
+const ertrag = k => (hatWunder("steinkreis") ? 1.2 : 1) * (1 + .15 * beuteZahl("krone")) * (1 + .08 * bonus("ertrag")) * (1 + .25 * stufeVon("e_" + k)) * (1 + .3 * pow("ernte")) * (meilen() >= 4 ? 1.5 : 1);
 const haltbar = () => (1 + .3 * stufeVon("mauern")) * (1 + .5 * pow("ziegel"));
 const volkLeben = () => (1 + .15 * stufeVon("zaeh")) * (1 + .25 * pow("zaeh"));
 const kraft = () => (1 + .25 * pow("scharf")) * (meilen() >= 6 ? 1 + .1 * (meilen() - 5) : 1);
@@ -235,9 +235,9 @@ const SOLDAT = {
   ritter:{name:"Ritter", bild:"🐎", k:{essen:90, gold:45}, leben:320, schaden:7, takt:1.1, reich:1.4, v:3, ab:1},
   katapult:{name:"Katapult", bild:"🪨", k:{holz:160, stein:90, gold:50}, leben:180, schaden:14, takt:4, reich:10, v:1.2, ab:2},
 };
-const armeeMax = () => 8 + 4 * (anzahl("elfenhain") + anzahl("zwergenhalle")) + 4 * anzahl("kaserne") + 2 * anzahl("wachhaus") + 3 * stufeVon("heer") + 6 * pow("heer");
+const armeeMax = () => 8 + (hatWunder("halle") ? 12 : 0) + 4 * Math.max(0, epoche() - 3) + 4 * (anzahl("elfenhain") + anzahl("zwergenhalle")) + 4 * anzahl("kaserne") + 2 * anzahl("wachhaus") + 3 * stufeVon("heer") + 6 * pow("heer");
 const soldatLeben = u => Math.round(SOLDAT[u.typ].leben * (1 + .15 * stufeVon("s_leben")) * (1 + .25 * pow("zaeh")) * (1 + .6 * pow("titan")) * (1 + .15 * beuteZahl("panzer")));
-const soldatKraft = () => (1 + .15 * beuteZahl("banner")) * (1 + .6 * pow("titan")) * (1 + .15 * stufeVon("s_schaden")) * (meilen() >= 3 ? 1.3 : 1) * kraft();
+const soldatKraft = () => (hatWunder("sternentor") ? 2 : 1) * (1 + .15 * beuteZahl("banner")) * (1 + .6 * pow("titan")) * (1 + .15 * stufeVon("s_schaden")) * (meilen() >= 3 ? 1.3 : 1) * kraft();
 let armeeZiel = null, armeeBefehl = false, lichtArmee = 0;
 function werbe(typ, n = 1) {
   const s = SOLDAT[typ]; S.armee ||= [];
@@ -276,9 +276,11 @@ function armeeSchritt(dt) {
     if (z && nah <= s.reich + (z.boss || ART[z.art].riese ? .8 : 0)) {
       u.weg = null; u.da = true; u.blick = z.x - u.x - (z.y - u.y) > 0 ? 1 : -1;
       if (u.schlag > 0) return;
-      u.schlag = s.takt; u.stoss = .3;
+      u.schlag = s.takt * .8 ** pow("schnell"); u.stoss = .3;
+      if (s.reich > 3 && pow("doppel")) for (const m of gegner.filter(m => m !== z && Math.hypot(m.x - u.x, m.y - u.y) <= s.reich).slice(0, pow("doppel"))) { effekt({art:"pfeil", x:u.x, y:u.y, zx:m.x, zy:m.y}); triff(m, s.schaden * soldatKraft(), u); }
       const schaden = s.schaden * soldatKraft();
-      if (s.reich > 3) { effekt({art:"pfeil", x:u.x, y:u.y, zx:z.x, zy:z.y}); ton("pfeil"); }
+      if (s.strahl) { effekt({art:"laser", x:u.x, y:u.y, zx:z.x, zy:z.y, f:s.strahl}); ton("pfeil"); }
+      else if (s.reich > 3) { effekt({art:"pfeil", x:u.x, y:u.y, zx:z.x, zy:z.y}); ton("pfeil"); }
       const flaeche = u.typ === "katapult" ? 2.2 : s.flaeche || (pow("wucht") && s.reich < 2 ? .7 * pow("wucht") : 0);
       if (flaeche) { effekt({art:"staub", x:z.x, y:z.y, g:flaeche / 1.6}); if (u.typ === "katapult" || u.typ === "kanone") ton("abriss"); for (const m of [...feinde()]) if (Math.hypot(m.x - z.x, m.y - z.y) < flaeche) triff(m, schaden, u); }
       else triff(z, schaden, u);
@@ -302,6 +304,7 @@ function armeeSchritt(dt) {
     if (r === null) { u.sperre = 1; u.x += (tx - u.x) / e * v * dt * .5; u.y += (ty - u.y) / e * v * dt * .5; }
     else if (r === true) u.weg = null;
   });
+  for (const u of liste) if (u.leben <= 0 && Math.random() < .25 * pow("wieder")) { u.leben = soldatLeben(u) / 2; effekt({art:"lodern", x:u.x, y:u.y}); }
   for (let i = liste.length - 1; i >= 0; i--) if (liste[i].leben <= 0) { effekt({art:"staub", x:liste[i].x, y:liste[i].y, g:1}); ton("tod"); liste.splice(i, 1); }
 }
 const soldatBei = (px, py) => (S.armee || []).some(u => { const [a, b] = schirm(u.x, u.y); return Math.hypot(a - px, b - 26 * kam.z - py) < Math.max(30, 30 * kam.z); });
@@ -431,7 +434,7 @@ let chaosUhr = 0, steuerUhr = 0;
 
 function chaosSchritt(dt) {
   if ((lichtUhr -= dt) <= 0) { lichtUhr = .7; lichtNeu(); }
-  welleSchritt(dt); raeuberSchritt(dt); armeeSchritt(dt); hainSchritt(dt); rundeSchritt(dt); wirtschaftSchritt(dt); voelkerSchritt(dt);
+  welleSchritt(dt); raeuberSchritt(dt); armeeSchritt(dt); hainSchritt(dt); rundeSchritt(dt); wirtschaftSchritt(dt); voelkerSchritt(dt); zeitalterSchritt(dt);
   if ((steckUhr += dt) > 1) { steckUhr = 0; for (const l of S.leute) if (!drinnen(l)) befreie(l); for (const u of S.armee || []) befreie(u); }
   if ((steuerUhr += dt) > 10) { steuerUhr = 0; S.gold += 2 * stufeVon("steuer"); }
   for (const l of S.leute) {
