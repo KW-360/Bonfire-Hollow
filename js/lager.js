@@ -19,7 +19,7 @@ const lagerVoll = l => { const d = l.last && speicherFuer(l); return !!d && fuel
 function leere(d) {
   if (!fuellung(d)) return false;
   const text = inhaltText(d);
-  for (const [k, n] of Object.entries(d.inhalt)) S[k] += n;
+  for (const [k, n] of Object.entries(d.inhalt)) S[k] += Math.round(n * (hatSchatz("krone") ? 1.2 : 1));
   d.inhalt = {};
   const [x, y] = mitte(d); effekt({art:"text", x, y, text:"+" + text}); ton("schatz"); melde("Eingesammelt: " + text); sichern();
   return true;

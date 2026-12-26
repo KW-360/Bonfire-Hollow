@@ -114,6 +114,7 @@ function stueck(sx, sy) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   g = c.getContext("2d"); g.translate(-x0, -y0);
   g.fillStyle = "#86b84c"; g.fillRect(x0, y0, w, h);
+  for (let y = sy * STUECK - 5; y < sy * STUECK + STUECK + 5; y++) for (let x = sx * STUECK - 5; x < sx * STUECK + STUECK + 5; x++) { const b = biom(x, y); if (b) { const [u, v] = iso(x, y); oval(u + (wuerfel(x, y, 8) - .5) * 24, v, 58, 30, BIOME[b].boden); } }
   // Weiche Flecken, auch von den Nachbarkacheln, damit keine Kanten entstehen.
   const von = [sx * STUECK - 4, sy * STUECK - 4];
   for (let y = von[1]; y < von[1] + STUECK + 8; y++) for (let x = von[0]; x < von[0] + STUECK + 8; x++) {
@@ -124,9 +125,10 @@ function stueck(sx, sy) {
     const [u, v] = iso(x, y);
     for (let i = 0; i < 3; i++) {
       const a = u + (wuerfel(x, y, 10 + i) - .5) * 70, b = v + (wuerfel(x, y, 20 + i) - .5) * 34;
-      for (let k = -1; k <= 1; k++) linie(k ? "#679a37" : "#a9d262", 1.6, [a + k * 2, b], [a + k * 5, b - 7 - wuerfel(x, y, 30 + i) * 4]);
+      const bb = biom(x, y);
+      for (let k = -1; k <= 1; k++) linie(bb ? BIOME[bb].halm : k ? "#679a37" : "#a9d262", 1.6, [a + k * 2, b], [a + k * 5, b - 7 - wuerfel(x, y, 30 + i) * 4]);
     }
-    if (wuerfel(x, y, 6) < .07) { const f = ["#fff6e8","#ffd23f","#ff8fa3","#c9a0ff","#ff6b4a"][Math.floor(wuerfel(x, y, 7) * 5)];
+    if (wuerfel(x, y, 6) < .07 && !biom(x, y)) { const f = ["#fff6e8","#ffd23f","#ff8fa3","#c9a0ff","#ff6b4a"][Math.floor(wuerfel(x, y, 7) * 5)];
       for (let k = 0; k < 4; k++) { const a = u + (wuerfel(x, y, 40 + k) - .5) * 34, b = v + (wuerfel(x, y, 50 + k) - .5) * 16; for (let p = 0; p < 5; p++) oval(a + Math.cos(p * 1.26) * 2.6, b + Math.sin(p * 1.26) * 2, 2, 1.8, f); oval(a, b, 1.4, 1.4, "#f2a81d"); } }
   }
   g = g0; s = {c, x0, y0};
@@ -179,7 +181,7 @@ function schatten(u, v, rx, ry) {
 let wichtig = [];
 const verdeckt = (u, v) => wichtig.some(([a, b]) => Math.abs(a - u) < 44 && b < v - 2 && b > v - 118);
 
-function baumBild(d) { const n = nummer(d); return {name:BAEUME[n % BAEUME.length], dx:(n * 7 % 17) - 8, dy:(n * 5 % 9) - 4, k:.86 + (n % 4) * .06}; }
+function baumBild(d) { const n = nummer(d), b = biom(d.x, d.y); return {name:b === 1 || b === 4 ? (n % 2 ? "tanne1" : "tanne2") : BAEUME[n % BAEUME.length], dx:(n * 7 % 17) - 8, dy:(n * 5 % 9) - 4, k:.86 + (n % 4) * .06}; }
 function maleBaum(d, u, v, kipp = 0, alpha = 1) {
   const b = baumBild(d), x = u + b.dx, y = v + b.dy;
   const stoss = d.stoss !== undefined && t - d.stoss < .45 ? Math.sin((t - d.stoss) * 34) * (1 - (t - d.stoss) / .45) : 0;
@@ -205,10 +207,12 @@ function maleDing(d, u, v) {
     const b = baumBild(d);
     if (d.ruhe > 0) return setze("stumpf", u + b.dx, v + b.dy);
     schatten(u + b.dx, v + b.dy, 34, 14); maleBaum(d, u, v);
+    if (biom(d.x, d.y) === 1) for (const [x, y, r] of [[0,-108,9],[-10,-80,11],[11,-60,12]]) oval(u + b.dx + x, v + b.dy + y, r, r * .4, "#f4f8fadd");
   } else if (d.art === "stumpf") { const b = baumBild(d); setze("stumpf", u + b.dx, v + b.dy); }
   else if (d.art === "reisig") setze("reisig", u, v);
   else if (d.art === "grab") { schatten(u, v + 4, 14, 6); setze("grab", u, v); }
   else if (d.art === "ruine") { schatten(u, v + 8, 80, 34); setze("ruine", u, v); }
+  else if (d.art === "hoehle") { schatten(u, v + 8, 90, 34); setze("hoehle", u, v); }
   else if (d.art === "apfel") {
     schatten(u, v, 30, 12); g.save(); g.translate(u, v); g.rotate(Math.sin(t * 1.3 + d.x * 2 + d.y) * .012); g.globalAlpha = verdeckt(u, v) ? .45 : 1;
     setze("laubbaum2", 0, 0, .72); if (d.ruhe <= 0) for (const [x, y] of [[-20,-52],[14,-62],[-4,-74],[22,-40],[-16,-36],[2,-48],[8,-84]]) { oval(x, y, 4, 4, "#e2473c"); oval(x - 1.2, y - 1.2, 1.3, 1.3, "#ffb3a8"); }
@@ -226,9 +230,9 @@ function maleDing(d, u, v) {
     schatten(u, v, 20, 8); setze(d.ruhe > 0 ? "busch_leer" : "busch", u + w, v + 4);
   } else if (d.art === "beet") { setze(d.ruhe > 0 ? "beet_leer" : "beet", u, v); }
   else if (GEBAEUDE.includes(d.art) && d.art !== "brunnen" && d.art !== "leuchtfeuer") {
-    const name = d.art === "huette" ? HAUS[d.stufe].bild : d.art, klein = d.art === "latrine";
+    const name = d.art === "huette" ? HAUS[d.stufe].bild : d.art === "holzhain" && d.ruhe > 0 ? "holzhain_leer" : d.art, klein = d.art === "latrine";
     const o = 0;
-    schatten(u, v + 10, klein ? 30 : 70, klein ? 12 : 30); setze(name, u, v);
+    schatten(u, v + 10, klein ? 30 : 70, klein ? 12 : 30); setze(name, u, v); maleWimpel(d, u, v);
     if (name === "muehle" && !sprite(name).eigen) { for (let i = 0; i < 4; i++) { const w = t * .9 + i * 1.571; g.save(); g.translate(u + FLUEGEL[0], v + FLUEGEL[1]); g.rotate(w); linie("#5a3b24", 4, [0, 0], [58, 0]); poly("#f4ead2", [16, 2], [56, 2], [56, 16], [16, 12]); for (let k = 24; k < 56; k += 10) linie("#8a6a45", 1.2, [k, 2], [k, 14]); g.restore(); } oval(u + FLUEGEL[0], v + FLUEGEL[1], 6, 6, "#3b2515"); }
     const k = SCHORNSTEIN[name];
     if (k && !sprite(name).eigen) for (let i = 0; i < 4; i++) { const p = (t * .22 + i / 4 + d.x * .13) % 1; oval(u + k[0] + p * 26, v + o + k[1] - p * 60, 4 + p * 11, 3.5 + p * 9, `rgba(245,243,235,${.5 * (1 - p)})`); }
@@ -250,6 +254,7 @@ function maleWasser() {
 
 /* ---------- Feuer ---------- */
 function maleFeuer(u, v) {
+  if (S.glut <= 0) { oval(u, v + 2, 26, 11, "#4a3a30"); for (const x of [-10, 4, 12]) oval(u + x, v, 6, 3, "#7a2a18"); linie("#8a8a88", 3, [u - 3, v - 8], [u + 2, v - 22], [u - 2, v - 36]); return; }
   let k = (.62 + .13 * S.stufe) * (.4 + .6 * klemm(S.glut / 60));
   for (const e of effekte) if (e.art === "lodern") k *= 1 + Math.sin(klemm((t - e.t0) / 1.5) * Math.PI) * .6;
   for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, x = u + Math.cos(a) * 46, y = v + Math.sin(a) * 23; oval(x, y, 10, 8, rund(x - 3, y - 3, 14, "#d9d6cc", "#77787a")); }
@@ -282,7 +287,7 @@ function glied(name, a, b, farbe, dicke) {
 function stamm(x, y, w = 0) { g.save(); g.translate(x, y); g.rotate(w); linie("#8a5a32", 10, [-15,0], [15,0]); oval(15, 0, 4, 5, "#e0b478"); oval(15, 0, 1.6, 2.2, "#8a5a32"); g.restore(); }
 
 function figur(l, i, pose, ph, hieb) {
-  const col = KLEIDER[i % 6], haar = HAARE[i % 4], atem = Math.sin(t * 2.2 + i) * .5;
+  const col = KLEIDER[i % 6], haar = istAlt(l) ? "#d9d6cf" : HAARE[i % 4], atem = Math.sin(t * 2.2 + i) * .5;
   let hueft = -22, neig = 0, beine = [[.08,0],[-.08,0]], arme = [[.14 + Math.sin(t*2+i)*.04, .18],[-.14, .18]], werkzeug = null;
   if (pose === "gehen") {
     const s = Math.sin(ph), c = Math.cos(ph); hueft = -22 - Math.abs(c) * 2.6 + 1.3; neig = .1;
@@ -379,7 +384,7 @@ function maleMensch(l, i, u, v) {
   if (schlaeft && !a.bett) { oval(u, v + 8, 26, 12, "#9c7146"); oval(u - 6, v + 5, 14, 7, "#c9a272"); }
 
   schatten(u, v + 8, 12, 5);
-  g.save(); g.translate(u, v + 8 - (l.schreck > 0 ? Math.abs(Math.sin(l.schreck * 9)) * 9 : 0)); g.scale(blick * MENSCH, MENSCH);
+  g.save(); g.translate(u, v + 8 - (l.schreck > 0 ? Math.abs(Math.sin(l.schreck * 9)) * 9 : 0)); g.scale(blick * MENSCH * (istKind(l) ? .65 : 1), MENSCH * (istKind(l) ? .65 : 1));
   if (pose === "liegen") { g.translate(18, -6); g.rotate(-Math.PI / 2); }
   figur(l, i, pose, ph, hieb);
   g.restore();

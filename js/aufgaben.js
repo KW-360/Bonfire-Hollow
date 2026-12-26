@@ -25,6 +25,7 @@ const AUFGABEN = [
   {titel:"Hole Gold", hilfe:"Die glitzernden Felsen sind Gold.", fertig:() => S.gold >= 10 || hat("wachhaus"), zeig:() => arbeitet("gold") ? null : schicke("gold")},
   {titel:"Teile eine Wache ein", hilfe:"Tippe auf das Wachhaus.", fertig:() => arbeitet("wache"), zeig:() => hausDing?.art === "wachhaus" ? {knopf:"h-wache"} : (d => d && {feld:[d.x + .5, d.y + .5], hoch:150})(S.dinge.find(d => d.art === "wachhaus"))},
   {titel:"Erobere die erste Ruine", hilfe:"Wachen wählen und auf die Ruine tippen (violett auf der Karte).", fertig:() => S.dinge.some(d => d.art === "ruine" && d.leer), zeig:() => (d => d && {feld:[d.x + .5, d.y + .5], hoch:110})(S.dinge.find(d => d.art === "ruine" && d.stark === 2))},
+  {titel:"Erreiche die Dorfzeit", hilfe:"Baue 4 Gebäude, dann tippe auf das Lagerfeuer.", fertig:() => epoche() >= 1, zeig:() => hausDing === "feuer" ? {knopf:"h-epoche"} : {feld:[MITTE, MITTE], hoch:120}},
   {titel:"Vergrößere das Feuer", hilfe:"Tippe auf das Lagerfeuer.", fertig:() => S.stufe >= 2 || !!S.ausbau, zeig:() => hausDing === "feuer" ? {knopf:"h-feuer"} : {feld:[MITTE, MITTE], hoch:120}},
   {titel:"Breite dich aus", hilfe:"Baue ein Leuchtfeuer am Rand des Lichts.", fertig:() => LEUCHTEN.length > 0, zeig:() => baueHin("leuchtfeuer")},
   {titel:"Kaufe eine Verbesserung", hilfe:"Bei den Werkzeugen (unten: Rohstoffe) oder am Feuer.", fertig:() => Object.values(S.up || {}).some(n => n > 0)},

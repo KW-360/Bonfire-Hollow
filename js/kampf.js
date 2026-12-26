@@ -5,8 +5,8 @@ GEBAEUDE.push("ruine");
 const ART = {schatten:{leben:3, schaden:8, v:1.05, takt:1.7}, wurzel:{leben:5, schaden:12, v:.8, takt:2}, hund:{leben:2, schaden:6, v:1.9, takt:1.2},
   riese:{leben:34, schaden:26, v:.6, takt:2.6}, gerippe:{leben:4, schaden:9, v:1.1, takt:1.7}, schuetze:{leben:4, schaden:7, v:0, takt:2.4}};
 const nachtNr = () => Math.floor((S.zeit || 0) / 290);
-const maxLeben = l => l.beruf === "wache" ? 120 : 70;
-const sicher = (x, y) => Math.hypot(x - MITTE, y - MITTE) <= radius() * .65 || LEUCHTEN.some(d => Math.hypot(x - d.x, y - d.y) <= 4);
+const maxLeben = l => (l.beruf === "wache" ? 120 : 70) + 15 * epoche();
+const sicher = (x, y) => S.glut > 0 && Math.hypot(x - MITTE, y - MITTE) <= radius() * .65 || LEUCHTEN.some(d => Math.hypot(x - d.x, y - d.y) <= 4);
 let feindNr = Date.now() % 1e9, alarmZeit = -99, heulUhr = 20, leerUhr = 0;
 const feinde = () => MONSTER.concat(S.feinde || []);
 const feindMit = id => feinde().find(m => m.id === id);
@@ -14,13 +14,13 @@ function neuerFeind(art, x, y, extra) { return {id:++feindNr, art, x, y, leben:A
 
 /* ----- Verletzen, sterben, treffen ----- */
 function verletze(l, schaden, feind) {
-  const s = Math.round(schaden * (nachtNr() < 3 ? .6 : 1));
+  const s = Math.round(schaden * (nachtNr() < 3 ? .6 : 1) * (hatSchatz("amulett") ? .75 : 1));
   l.leben = (l.leben ?? maxLeben(l)) - s; l.getroffen = 4;
   effekt({art:"text", x:l.x, y:l.y, text:"−" + s}); ton("treffer"); rot();
   if (t - alarmZeit > 7) { alarmZeit = t; melde(`⚔️ ${l.name} wird angegriffen!`); }
   if (l.leben <= 0) { l.tot = true; return; }
   if (l.beruf === "wache" || l.tun?.flucht || l.tun?.art === "angriff" && l.tun.befehl) return;
-  if (l.leben < 40 || l.typ === "ängstlich") {
+  if (l.leben < 40 || l.typ === "ängstlich" || istKind(l)) {
     l.tun = {art:"gehen", x:MITTE + Math.round(Math.random() * 2 - 1), y:MITTE + 2, zeit:0, befehl:true, flucht:true}; l.angst = 5; l.last = null; l.pause = 0;
   } else l.tun = {art:"angriff", ziel:feind.id, x:Math.round(l.x), y:Math.round(l.y), zeit:0};
 }
@@ -48,6 +48,7 @@ function pluendere(nr_) {
   const k = d.stark, gold = 15 * k, holz = 12 * k, stein = 10 * k;
   S.gold += gold; S.holz += holz; S.stein += stein; S.xp += 3 * k;
   let extra = "";
+  if (k >= 5) findeSchatz();
   if (k >= 4) { try { localStorage.setItem(FUNKEN_KEY, funken() + 1); extra = " und 1 Funken ✨"; } catch {} }
   ton("schatz"); melde(`🏆 Ruine erobert: ${gold} Gold, ${holz} Holz, ${stein} Stein${extra}.`); sichern();
 }
@@ -70,7 +71,7 @@ function kaempfe(l, a, z, dt, tempo) {
   const takt = (wache ? (l.bogen ? 1.4 : .8) : 1.2) / (1 + (wache ? .15 * stufeVon("drill") : 0)), vorher = Math.floor(a.zeit / takt); a.zeit += dt;
   if (Math.floor(a.zeit / takt) <= vorher) return;
   if (wache && l.bogen) { effekt({art:"pfeil", x:l.x, y:l.y, zx:z.x, zy:z.y}); ton("pfeil"); }
-  triff(z, wache ? 1 + .35 * stufeVon("waffen") : .5, l);
+  triff(z, wache ? 1 + .35 * stufeVon("waffen") + (hatSchatz("klinge") ? .5 : 0) : .5, l);
 }
 // Wachen greifen von selbst an. true = sie sind damit beschäftigt.
 function wacheKampf(l, dt, tempo) {
@@ -125,7 +126,7 @@ function monsterSchritt(dt) {
     if (m.art === "riese") { if (vom < 2.2) S.glut = Math.max(0, S.glut - dt * 4); if (beschaedige(m, dt)) continue; }
     if (ziel && nah < (m.art === "riese" ? 1.4 : .9)) { schlage(m, ziel, dt); continue; }
     let dx = (ziel ? ziel.x : MITTE) - m.x, dy = (ziel ? ziel.y : MITTE) - m.y;
-    const grenze = m.art === "riese" ? 1.5 : m.mutig ? 2.5 : radius() * .7;          // das große Feuer mögen die meisten nicht
+    const grenze = S.glut <= 0 ? 3 : m.art === "riese" ? 1.5 : m.mutig ? 2.5 : radius() * .7;          // das große Feuer mögen die meisten nicht
     if (vom < grenze || m.zurueck > 0) { dx = m.x - MITTE; dy = m.y - MITTE; }
     const e = Math.hypot(dx, dy) || 1, v = ART[m.art].v * (imLicht(m.x, m.y) ? .6 : 1) * dt;
     m.x += dx / e * v; m.y += dy / e * v;
@@ -200,7 +201,7 @@ function startJa() {
     else {
       delete S.start; $("setzen").hidden = true; $("s-nein").hidden = false;
       S.holz += 10 * funken(); S.essen += 10 * funken();
-      for (let i = 0; i < 3; i++) neuerBewohner(MITTE + i - 1, MITTE + 1.4);
+      for (let i = 0; i < 3; i++) { neuerBewohner(MITTE + i - 1, MITTE + 1.4); S.leute.at(-1).jahre = 18 + i * 5; }
       [kam.x, kam.y] = iso(MITTE, MITTE); melde("Dein Dorf erwacht."); ton("schatz");
     }
   }
@@ -232,7 +233,7 @@ function startGebiet() {
   gruppe("baum", MITTE - 5, MITTE - 3, 18, 2.8); gruppe("busch", MITTE + 5, MITTE - 2, 6, 2); gruppe("apfel", MITTE + 1, MITTE - 6, 3, 1.5);
   gruppe("fels", MITTE + 1, MITTE + 6, 4, 1.5); gruppe("gold", MITTE + 5, MITTE + 4, 2, 1.2); gruppe("reisig", MITTE, MITTE, 4, 5.5);
   if (!S.dinge.some(d => d.art === "wasser" && Math.hypot(d.x - MITTE, d.y - MITTE) < 9)) for (const [x, y] of [[-6,3],[-7,3],[-6,4],[-7,4]]) { const alt = dingBei(MITTE + x, MITTE + y); if (alt) nimm(alt); lege({art:"wasser", x:MITTE + x, y:MITTE + y, ruhe:0}); }
-  setzeRuinen();
+  setzeFluss(); setzeRuinen(); setzeHoehlen();
 }
 function setzeRuinen() {
   S.feinde = [];
@@ -240,7 +241,7 @@ function setzeRuinen() {
   let nummer = 0;
   const baue = (von, bis, stark) => { for (let i = 0; i < 200; i++) {
     const w = Math.random() * 6.283, r = von + Math.random() * (bis - von), x = Math.round(MITTE + Math.cos(w) * r), y = Math.round(MITTE + Math.sin(w) * r);
-    if (x < 6 || y < 6 || x > N - 8 || y > N - 8 || orte.some(([a, b]) => Math.hypot(a - x, b - y) < 14)) continue;
+    if (x < 6 || y < 6 || x > N - 8 || y > N - 8 || orte.some(([a, b]) => Math.hypot(a - x, b - y) < 14) || S.dinge.some(d => d.art === "wasser" && Math.abs(d.x - x - .5) < 4 && Math.abs(d.y - y - .5) < 4)) continue;
     orte.push([x, y]);
     for (const d of [...S.dinge]) if (d.x >= x - 2 && d.x <= x + 3 && d.y >= y - 2 && d.y <= y + 3 && d.art !== "wasser") nimm(d);
     for (const [a, b] of felder(x, y, 2)) { const d = dingBei(a, b); if (d) nimm(d); }

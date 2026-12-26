@@ -29,3 +29,5 @@ Häuser bilden neue Bewohner aus, Lager, Wachhaus und Feuer bieten Verbesserunge
 Am Anfang wählst du den Platz für dein Feuer. Nachts ist nur der Feuerschein sicher. Wachen und Bogenschützen verteidigen das Dorf und erobern Ruinen.
 
 Unten ist die Bauleiste (Wohnen, Nahrung, Rohstoffe, Kampf). Holzlager, Speicher und Erzlager sammeln, bis du sie antippst.
+
+Vier Zeitalter, Minen und Holzhain, Fluss und vier Landschaften, Höhlen mit Schätzen, Kinder und Alter. Im Menü lässt sich einstellen, ob die Arbeit weiterläuft, während du weg bist.

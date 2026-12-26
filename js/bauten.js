@@ -1,6 +1,7 @@
 "use strict";
 /* ---------- Gebäude im Stil A: Fachwerk mit Ziegeln, schräg auf dem Feld ---------- */
-const SCHORNSTEIN = {}, FENSTER = {}, FLUEGEL = [0, -96];
+const SCHORNSTEIN = {}, FENSTER = {}, FLUEGEL = [0, -96], neuBild = {};
+let epochenDach = null;
 {
   const misch2 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], heb = (p, h) => [p[0], p[1] - h];
   const flaeche = (a, b, h) => (u, v) => heb(misch2(a, b, u), v * h);
@@ -34,7 +35,7 @@ const SCHORNSTEIN = {}, FENSTER = {}, FLUEGEL = [0, -96];
     const A = [spitze[0]+raus[0], spitze[1]+raus[1]-3], B = [hinten[0]+weg[0], hinten[1]+weg[1]-3], C = [eR[0]+weg[0]+5, eR[1]+weg[1]+8], D = [eL[0]+raus[0]+5, eL[1]+raus[1]+8], E = [heb(l,h)[0]+raus[0]-7, heb(l,h)[1]+raus[1]+5];
     poly("#00000055", [D[0],D[1]+5], [C[0],C[1]+5], C, D);
     const q = (u, v) => misch2(misch2(D, C, u), misch2(A, B, u), v);
-    const farbe = o.dach || ZIEGEL;
+    const farbe = !o.stroh && epochenDach || o.dach || ZIEGEL;
     poly(farbe[0], D, C, B, A);
     g.save(); g.beginPath(); g.moveTo(...D); for (const p of [C,B,A]) g.lineTo(...p); g.closePath(); g.clip();
     const reihen = o.stroh ? 5 : 8;
@@ -44,7 +45,7 @@ const SCHORNSTEIN = {}, FENSTER = {}, FLUEGEL = [0, -96];
     if (o.kamin) { const [cx, cy] = q(.68, .72); poly("#8f8d86", [cx-8,cy+5], [cx+8,cy-3], [cx+8,cy-28], [cx-8,cy-20]); poly("#a9a79f", [cx-8,cy-20], [cx+8,cy-28], [cx+2,cy-33], [cx-13,cy-25]); SCHORNSTEIN[name] = [cx, cy - 34]; }
     return {links, rechts, L, S0, R, A, B};
   }
-  const bild = (name, male) => platzhalter[name] = vorlage(240, 250, 120, 195, () => { z = zufall(name.length * 977); male(); });
+  const bild = (name, male) => (neuBild[name] = () => platzhalter[name] = vorlage(240, 250, 120, 195, () => { z = zufall(name.length * 977); male(); }))();
   const fass = (x, y) => { form("#a06c3a", () => g.roundRect(x-8, y-20, 16, 22, 5)); for (const d of [-15,-5]) linie("#3b2515", 2, [x-8,y+d], [x+8,y+d]); oval(x, y-20, 7, 3, "#d8a86a"); };
   const sack = (x, y) => { oval(x, y-7, 9, 10, "#d9c08c"); oval(x-3, y-10, 3.5, 4.5, "#f0ddb0"); oval(x, y-17, 3.5, 3, "#b99a62"); };
   const holz = (x, y) => { for (const [r, n] of [[0,3],[1,2],[2,1]]) for (let i = 0; i < n; i++) { const a = x+i*11+r*5.5, b = y-r*9-i*3; linie("#7a4c28", 9, [a,b], [a+16,b-8]); oval(a, b, 4.5, 4.8, "#e0b478"); } };

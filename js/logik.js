@@ -76,7 +76,7 @@ const TYPEN = ["mutig","ängstlich","Spaßvogel","Schlafmütze"];
 function neuerBewohner(x, y, beruf = null) {
   const name = NAMEN.find(n => !S.leute.some(l => l.name === n)) || "Gast " + (S.leute.length + 1);
   const v = () => 65 + Math.random() * 35;
-  S.leute.push({name, x, y, beruf, typ:TYPEN[S.leute.length % 4], tun:null, last:null, hunger:v(), durst:v(), wach:v(), pause:0});
+  S.leute.push({name, jahre:18 + Math.floor(Math.random() * 17), x, y, beruf, typ:TYPEN[S.leute.length % 4], tun:null, last:null, hunger:v(), durst:v(), wach:v(), pause:0});
   return name;
 }
 
@@ -171,7 +171,7 @@ function sperrtEin(neu) {
   while (rand.length) { const [x, y] = rand.pop(); for (const [a, b] of schritte(x, y)) { const k = nr(x + a, y + b); if (!gesehen.has(k)) { gesehen.add(k); rand.push([x + a, y + b]); } } }
   const erreichbar = d => { const g = groesseVon(d); for (let j = -1; j <= g; j++) for (let i = -1; i <= g; i++) if (gesehen.has(nr(d.x + i, d.y + j))) return true; return false; };
   const eng = S.leute.some(l => { const x = Math.round(l.x), y = Math.round(l.y); return begehbar(x, y) && !gesehen.has(nr(x, y)); })
-    || S.dinge.some(d => (GEBAEUDE.includes(d.art) && d.art !== "ruine" || d.art === "bau") && !erreichbar(d));
+    || S.dinge.some(d => (GEBAEUDE.includes(d.art) && d.art !== "ruine" && d.art !== "hoehle" || d.art === "bau") && !erreichbar(d));
   const draussen = [...gesehen].some(k => { const x = ((k + 2048) % 4096 + 4096) % 4096 - 2048, y = (k - x) / 4096; return Math.hypot(x - MITTE, y - MITTE) > 14; });
   nimm(neu);
   return eng || !draussen;
@@ -197,6 +197,7 @@ function plane(l) {
   if (l.hunger < 30 && S.essen >= 3) return auftrag("essen", MITTE, MITTE);
   const bettFrei = d => (d.art === "huette" || wache && d.art === "wachhaus") && andereBei(l, "schlafen", d.x, d.y) < (d.art === "huette" ? HAUS[d.stufe].betten : 2);
   const muede = wache ? !nachts && l.wach < 50 : nachts && l.wach < (l.typ === "Schlafmütze" ? 85 : 45);     // Wachen schlafen tagsüber
+  if (!nachts && l.blase < 20) { const a = kloGang(l); if (a) return a; }
   if (l.wach < 20 || muede)
     return (wache && naechstes(l, d => d.art === "wachhaus" && bettFrei(d), "schlafen")) || naechstes(l, bettFrei, "schlafen") || auftrag("schlafen", MITTE, MITTE);
   if (wache) {
@@ -209,6 +210,7 @@ function plane(l) {
     }
     return null;
   }
+  if (istKind(l)) return nachts ? nachtTreiben(l) : null;
   if (nachts) return l.beruf && sammelZiel(l) || nachtTreiben(l);     // im Feuerschein geht das Leben weiter
   const darfBauen = !l.beruf || S.leute.every(o => o.beruf);
   if (l.beruf && darfBauen) { const eilt = naechstes(l, d => d.art === "bau" && !andereBei(l, "bauen", d.x, d.y), "bauen"); if (eilt) return eilt; }
@@ -225,7 +227,7 @@ function sammelZiel(l) {
   const art = BERUFE[l.beruf].ziel;
   const nachts = nachtWert() > .5;
   if (art === "busch" && !nachts) { const j = jagdZiel(l); if (j) return j; }
-  const passt = d => (d.art === art || art === "busch" && (d.art === "beet" || d.art === "apfel" || d.art === "fischerhuette") || art === "baum" && d.art === "reisig") && istErntbar(d) && imLicht(d.x, d.y) && (!nachts || sicher(d.x, d.y)) && andereBei(l, "sammeln", d.x, d.y) < (["baum","reisig","beet","apfel"].includes(d.art) ? 1 : 3);
+  const passt = d => (d.art === art || art === "fels" && d.art === "steinmine" || art === "gold" && d.art === "goldmine" || art === "baum" && d.art === "holzhain" || art === "busch" && (d.art === "beet" || d.art === "apfel" || d.art === "fischerhuette") || art === "baum" && d.art === "reisig") && istErntbar(d) && imLicht(d.x, d.y) && (!nachts || sicher(d.x, d.y)) && andereBei(l, "sammeln", d.x, d.y) < (["baum","reisig","beet","apfel"].includes(d.art) ? 1 : 3);
   const o = l.ort;
   if (nachts) return naechstes(l, passt, "sammeln");
   if (o) {
@@ -272,7 +274,7 @@ function fertig(b) {
     else {
       b.art = b.was; b.ruhe = b.was === "beet" ? RUHE.beet : 0; delete b.was; delete b.fort; delete b.material;
       if (b.art === "huette") b.stufe ||= 1;
-      if (b.art === "beet" || b.art === "fischerhuette") b.menge = VORRAT[b.art];
+      if (b.art !== "baum" && VORRAT[b.art]) b.menge = VORRAT[b.art];
       if (b.art === "stall" && !imStall(b).length) fuelleStall(b);
       if (b.art === "leuchtfeuer") b.an = false;
       melde((b.art === "huette" ? HAUS[b.stufe].name : BAUTEN[b.art].name) + " ist fertig.");
@@ -288,20 +290,21 @@ function lebe(l, i, dt) {
   l.durst = Math.max(0, l.durst - k * dt / 2.0);
   if (!schlaeft) l.wach = Math.max(0, l.wach - dt / 3.6);
   l.pause = Math.max(0, l.pause - dt);
-  l.blase = 100;                                   // Toilette läuft nebenbei
+  l.blase = Math.max(0, (l.blase ?? 50 + Math.random() * 50) - dt / 4);
 
   const t0 = l.tun;
   if (l.schreck > 0) { l.schreck -= dt; return; }          // vor Schreck erstarrt
   if (t0 && nachtWert() > .6 && l.beruf !== "wache" && ["sammeln","anzuenden","bauen","werkeln","jagen"].includes(t0.art) && !t0.befehl && !sicher(t0.x, t0.y)) { l.tun = null; }
   if (t0 && nachtWert() < .3 && t0.art === "nacht") l.tun = null;
-  if (t0 && !["trinken","essen","schlafen","klo"].includes(t0.art) && ((l.durst < 8 && !t0.durstig) || (l.hunger < 8 && S.essen >= 3) || l.wach < 4)) {
+  if (t0 && !["trinken","essen","schlafen","klo","hoehle"].includes(t0.art) && ((l.durst < 8 && !t0.durstig) || (l.hunger < 8 && S.essen >= 3) || l.wach < 4)) {
     if (l.durst < 8 && !S.dinge.some(trinkbar)) t0.durstig = true; else l.tun = null;
   }
   if (!l.tun && l.pause <= 0) { l.tun = plane(l); if (!l.tun) l.pause = 1; }
 
-  let tempo = l.hunger <= 0 || l.durst <= 0 || l.wach <= 0 ? .9 : 1.7 * vielfaltBonus() * (1 + .08 * stufeVon("stiefel"));
+  let tempo = l.hunger <= 0 || l.durst <= 0 || l.wach <= 0 ? .9 : 1.7 * vielfaltBonus() * (1 + .08 * stufeVon("stiefel")) * (hatSchatz("feder") ? 1.12 : 1) * (istAlt(l) ? .85 : 1);
   if (l.angst > 0) { l.angst -= dt; tempo = 2.6; }
   if (l.beruf === "wache" && nachtWert() > .5 && l.fackel > 0) l.fackel -= dt * 1.6 / (1 + .3 * stufeVon("fackeln"));
+  if (l.tun?.art === "hoehle") return inDerHoehle(l, l.tun, dt, tempo);
   if (l.beruf === "wache" && wacheKampf(l, dt, tempo)) return;
   if (l.tun?.art === "angriff") { const z = feindMit(l.tun.ziel); if (z) return kaempfe(l, l.tun, z, dt, tempo); l.tun = null; return; }
   const a = l.tun, wx = MITTE + Math.cos(i * 2.4) * 1.5, wy = MITTE + Math.sin(i * 2.4) * 1.5;
@@ -367,6 +370,7 @@ function lebe(l, i, dt) {
       if (d.menge <= 0) {
         if (d.art === "baum") { effekt({art:"fall", x:a.x, y:a.y, seite:l.x + -l.y > a.x - a.y ? -1 : 1}); d.art = "stumpf"; d.ruhe = 60; }
         else if (d.art === "beet") neuSaeen(d);
+        else if (d.art === "holzhain") { d.menge = VORRAT.holzhain; d.ruhe = 90; }
         else if (d.art === "apfel") { d.menge = VORRAT.apfel; d.ruhe = 150; }     // trägt bald wieder
         else { effekt({art:"staub", x:a.x, y:a.y, g:1}); nimm(d); }
       }
@@ -416,7 +420,7 @@ function lebe(l, i, dt) {
   if (a.art === "essen") {
     if (unterwegs(zumFeuer())) return;
     a.da = true; a.zeit += dt;
-    if (a.zeit >= 2.8) { if (S.essen >= 3) { S.essen -= 3; l.hunger = 100; } else l.pause = 3; weg(); }
+    if (a.zeit >= 2.8) { if (S.essen >= 3) { S.essen -= hatSchatz("horn") ? 2 : 3; l.hunger = 100; } else l.pause = 3; weg(); }
     return;
   }
   if (a.art === "schlafen") {
@@ -446,7 +450,7 @@ function lebe(l, i, dt) {
 let verblasst = 0;
 function schritt(dt) {
   S.zeit += dt;
-  S.glut = Math.max(0, S.glut - dt * (0.5 + 0.25 * S.stufe) / (1 + .2 * stufeVon("glut")));
+  S.glut = Math.max(0, S.glut - dt * (0.5 + 0.25 * S.stufe) / (1 + .2 * stufeVon("glut")) / (hatSchatz("stein") ? 1.3 : 1));
   while (S.glut <= 60 && S.holz >= 1) { S.holz -= 1; S.glut += 8; }
   for (const d of [...S.dinge]) if (d.ruhe > 0) { d.ruhe -= dt; if (d.ruhe <= 0 && d.art === "stumpf") nimm(d); }
   if ((S.reisig = (S.reisig || 0) + dt) > 30) {       // Reisig liegt immer irgendwo herum: keine Sackgasse
@@ -457,7 +461,7 @@ function schritt(dt) {
       if (!belegt(x, y) && !gebauterWeg(x, y)) { lege({art:"reisig", x, y, ruhe:0, menge:VORRAT.reisig}); break; }
     }
   }
-  nachtSchritt(dt); tierSchritt(dt); kampfSchritt(dt);
+  nachtSchritt(dt); tierSchritt(dt); kampfSchritt(dt); reichSchritt();
   if ((verblasst += dt) > 25) { verblasst = 0; for (const k in S.pfad) if (S.pfad[k] > 0 && --S.pfad[k] <= 0) delete S.pfad[k]; }
   S.leute.forEach((l, i) => lebe(l, i, dt));
 
@@ -466,7 +470,7 @@ function schritt(dt) {
 
 /* ---------- Speichern ---------- */
 const OHNE = new Set(["weg", "wegZu", "heim", "ohne", "schreck", "angst", "spass", "kachel", "stoss", "vu", "vv", "blick", "gang"]);
-function sichern() { try { localStorage.setItem(KEY, JSON.stringify(S, function (k, v) { return OHNE.has(k) && typeof this === "object" && !(k === "weg" && this === S) ? undefined : v; })); } catch {} }
+function sichern() { try { if (!abwesend) S.zuletzt = Date.now(); localStorage.setItem(KEY, JSON.stringify(S, function (k, v) { return OHNE.has(k) && typeof this === "object" && !(k === "weg" && this === S) ? undefined : v; })); } catch {} }
 function neuSaeen(d) { if (S.holz >= 5) { S.holz -= 5; d.menge = VORRAT.beet; d.ruhe = RUHE.beet; } }
 function laden() {
   try {
