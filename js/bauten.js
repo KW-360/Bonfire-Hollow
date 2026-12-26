@@ -7,8 +7,8 @@ let epochenDach = null;
   const flaeche = (a, b, h) => (u, v) => heb(misch2(a, b, u), v * h);
   const feld = (q, f, u0, v0, u1, v1) => poly(f, q(u0,v0), q(u1,v0), q(u1,v1), q(u0,v1));
   let z = zufall(3);
-  function wand(q, dunkel, fach) {
-    feld(q, dunkel ? "#cdb98e" : "#efe0bd", 0, 0, 1, 1);
+  function wand(q, dunkel, fach, toene = ["#cdb98e","#efe0bd"]) {
+    feld(q, toene[dunkel ? 0 : 1], 0, 0, 1, 1);
     const k = "#5a3b24";
     for (const u of [0,.33,.67,1]) linie(k, 3.6, q(u,0), q(u,1));
     for (const v of fach) linie(k, 3.6, q(0,v), q(1,v));
@@ -25,9 +25,9 @@ let epochenDach = null;
     poly("#8f8d86", L, S0, heb(S0,7), heb(L,7)); poly("#b3b1a9", S0, R, heb(R,7), heb(S0,7));
     const l = heb(L,7), s = heb(S0,7), r = heb(R,7), links = flaeche(l, s, h), rechts = flaeche(s, r, h);
     const fach = o.hoch ? [0,.48,1] : [0,.52,1];
-    wand(links, true, fach); wand(rechts, false, fach);
+    wand(links, true, fach, o.wand); wand(rechts, false, fach, o.wand);
     const spitze = heb(misch2(l, s, .5), h + rh), hinten = [spitze[0] + a*.87, spitze[1] - a*.43];
-    poly("#cdb98e", heb(l,h), heb(s,h), spitze); linie("#5a3b24", 3.4, heb(l,h), spitze, heb(s,h)); linie("#5a3b24", 3, misch2(heb(l,h), heb(s,h), .5), spitze);
+    poly(o.wand?.[0] || "#cdb98e", heb(l,h), heb(s,h), spitze); linie("#5a3b24", 3.4, heb(l,h), spitze, heb(s,h)); linie("#5a3b24", 3, misch2(heb(l,h), heb(s,h), .5), spitze);
     tuer(links, .5, o.tor ? .5 : .3, o.tor ? .7 : o.hoch ? .42 : .62);
     FENSTER[name] = [];
     for (const u of o.fenster || [.28,.72]) for (const v of o.hoch ? [.14,.6] : [.4]) { fenster(rechts, u, v); FENSTER[name].push(rechts(u, v + .1)); }
@@ -35,7 +35,7 @@ let epochenDach = null;
     const A = [spitze[0]+raus[0], spitze[1]+raus[1]-3], B = [hinten[0]+weg[0], hinten[1]+weg[1]-3], C = [eR[0]+weg[0]+5, eR[1]+weg[1]+8], D = [eL[0]+raus[0]+5, eL[1]+raus[1]+8], E = [heb(l,h)[0]+raus[0]-7, heb(l,h)[1]+raus[1]+5];
     poly("#00000055", [D[0],D[1]+5], [C[0],C[1]+5], C, D);
     const q = (u, v) => misch2(misch2(D, C, u), misch2(A, B, u), v);
-    const farbe = !o.stroh && epochenDach || o.dach || ZIEGEL;
+    const farbe = !o.stroh && !o.fest && epochenDach || o.dach || ZIEGEL;
     poly(farbe[0], D, C, B, A);
     g.save(); g.beginPath(); g.moveTo(...D); for (const p of [C,B,A]) g.lineTo(...p); g.closePath(); g.clip();
     const reihen = o.stroh ? 5 : 8;
@@ -45,7 +45,7 @@ let epochenDach = null;
     if (o.kamin) { const [cx, cy] = q(.68, .72); poly("#8f8d86", [cx-8,cy+5], [cx+8,cy-3], [cx+8,cy-28], [cx-8,cy-20]); poly("#a9a79f", [cx-8,cy-20], [cx+8,cy-28], [cx+2,cy-33], [cx-13,cy-25]); SCHORNSTEIN[name] = [cx, cy - 34]; }
     return {links, rechts, L, S0, R, A, B};
   }
-  const bild = (name, male) => (neuBild[name] = () => platzhalter[name] = vorlage(240, 250, 120, 195, () => { z = zufall(name.length * 977); male(); }))();
+  const bild = (name, male) => (neuBild[name] = () => platzhalter[name] = vorlage(240, 280, 120, 225, () => { z = zufall(name.length * 977); male(); }))();
   const fass = (x, y) => { form("#a06c3a", () => g.roundRect(x-8, y-20, 16, 22, 5)); for (const d of [-15,-5]) linie("#3b2515", 2, [x-8,y+d], [x+8,y+d]); oval(x, y-20, 7, 3, "#d8a86a"); };
   const sack = (x, y) => { oval(x, y-7, 9, 10, "#d9c08c"); oval(x-3, y-10, 3.5, 4.5, "#f0ddb0"); oval(x, y-17, 3.5, 3, "#b99a62"); };
   const holz = (x, y) => { for (const [r, n] of [[0,3],[1,2],[2,1]]) for (let i = 0; i < n; i++) { const a = x+i*11+r*5.5, b = y-r*9-i*3; linie("#7a4c28", 9, [a,b], [a+16,b-8]); oval(a, b, 4.5, 4.8, "#e0b478"); } };
@@ -89,4 +89,54 @@ let epochenDach = null;
     for (let i = 1; i < 5; i++) linie("#00000044", 2, misch2([-36,-100],[0,-140],i/5), misch2([0,-84],[0,-140],i/5), misch2([36,-100],[0,-140],i/5));
     sack(34, 22); sack(48, 14);
   });
+
+  // Jedes Haus sieht anders aus: Dach, Wände und Zuschnitt wechseln.
+  const DAECHER = [ZIEGEL, BRAUN, BLAU, ["#5f8a4a","#3f6132"], ["#7a7f8a","#535762"], ["#a4466a","#70304a"]];
+  const WAENDE = [["#cdb98e","#efe0bd"], ["#d9d2c4","#f6f1e6"], ["#c9a06a","#e3bd85"], ["#b9887a","#dcab9a"], ["#9aa9b5","#c3d0da"], ["#cdb060","#ecd58a"]];
+  DAECHER.forEach((dach, i) => {
+    const wandf = WAENDE[(i * 5 + 1) % 6];
+    bild("kate_" + i, () => { haus("kate_" + i, {a:58 + i % 3 * 7, b:52 + i % 2 * 8, h:32 + i % 3 * 3, rh:34 + i % 2 * 5, dach:i % 3 ? dach : STROH, stroh:!(i % 3), wand:wandf, fenster:[.5], fest:true}); if (i % 2) fass(-46, 16); else sack(-46, 20); });
+    bild("haus_" + i, () => { haus("haus_" + i, {a:84 + i % 3 * 7, h:42 + i % 3 * 6, rh:38 + i % 2 * 8, dach, wand:wandf, kamin:i % 2 === 0, fenster:i % 3 === 1 ? [.2,.5,.8] : [.28,.72], fest:true}); if (i % 2) fass(-62, 12); else holz(-70, 8); });
+    bild("grosshaus_" + i, () => { haus("grosshaus_" + i, {a:94, b:74, h:68 + i % 3 * 8, rh:40 + i % 2 * 10, hoch:true, kamin:true, fenster:i % 2 ? [.2,.5,.8] : [.3,.7], dach, wand:wandf, fest:true}); });
+  });
+  const turm = (x, y, w, h, dach, spitz, stein = ["#a9a79f","#d5d2c9"]) => {
+    poly(stein[0], [x-w,y-w*.5], [x,y], [x,y-h], [x-w,y-h-w*.5]); poly(stein[1], [x,y], [x+w,y-w*.5], [x+w,y-h-w*.5], [x,y-h]);
+    poly(dach[1], [x-w-4,y-h-w*.5], [x,y-h+4], [x,y-h-spitz]); poly(dach[0], [x,y-h+4], [x+w+4,y-h-w*.5], [x,y-h-spitz]);
+    oval(x + w * .5, y - h + 16, 4, 7, "#3b2515"); oval(x + w * .5, y - h + 16, 2.5, 5, "#ffd36b");
+  };
+  const kreuz = (x, y) => { linie("#e8c35a", 3, [x,y], [x,y-18]); linie("#e8c35a", 3, [x-6,y-12], [x+6,y-12]); };
+  const schildchen = (x, y, zeichen) => { linie("#5a3b24", 3, [x, y], [x, y - 26]); form("#f4ead2", () => g.roundRect(x - 13, y - 46, 26, 22, 5)); g.font = "15px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(zeichen, x, y - 34); };
+  const STEIN = ["#b9b7ae","#dedbd2"];
+  const zunft = (name, o, zeichen, extra) => bild(name, () => { haus(name, {fest:true, ...o}); extra?.(); schildchen(-64, 26, zeichen); });
+  zunft("herrenhaus", {a:104, b:80, h:78, rh:46, hoch:true, kamin:true, dach:BLAU, wand:WAENDE[1], fenster:[.18,.4,.62,.84]}, "🏘️");
+  zunft("winzer", {dach:DAECHER[5], wand:WAENDE[5], tor:true, fenster:[.6]}, "🍇", () => { fass(36, 30); fass(54, 22); fass(45, 40); });
+  zunft("saegewerk", {dach:BRAUN, wand:["#8a5c34","#a5754a"], tor:true, h:36, fenster:[]}, "🪚", () => { holz(30, 36); oval(-30, 26, 15, 15, "#c9cdd2"); oval(-30, 26, 4, 4, "#555"); });
+  zunft("steinmetz", {dach:DAECHER[4], wand:STEIN, h:40, fenster:[.6]}, "⚒️", () => { for (const [x, y] of [[34,34],[52,24],[44,42]]) poly("#a9a7a0", [x-11,y], [x-8,y-13], [x+7,y-15], [x+11,y-3], [x+1,y+5]); });
+  zunft("schmiede", {dach:DAECHER[4], wand:["#77756f","#99978f"], tor:true, kamin:true, fenster:[.7]}, "🔨", () => { oval(36, 30, 10, 8, "#ff7a1f"); oval(36, 30, 5, 4, "#ffe08a"); poly("#4a4e55", [50,20], [74,20], [68,27], [66,27], [66,36], [58,36], [58,27]); });
+  zunft("schneiderei", {dach:DAECHER[5], wand:WAENDE[1], fenster:[.3,.72]}, "🧵", () => { linie("#7a5533", 2, [30,14], [70,-6]); ["#c4473a","#3f74b0","#d08c2c"].forEach((f, i) => poly(f, [34+i*12,12-i*6], [44+i*12,7-i*6], [44+i*12,27-i*6], [34+i*12,30-i*6])); });
+  zunft("toepferei", {dach:ZIEGEL, wand:WAENDE[2], kamin:true, h:38, fenster:[.6]}, "🏺", () => { for (const [x, y] of [[36,30],[50,24],[46,40]]) { oval(x, y - 6, 7, 9, "#c0673c"); oval(x, y - 15, 4, 2, "#8a4526"); } });
+  zunft("taverne", {a:100, h:54, dach:BRAUN, wand:WAENDE[2], kamin:true, fenster:[.2,.5,.8]}, "🍺", () => { fass(40, 30); fass(56, 20); });
+  zunft("heiler", {dach:DAECHER[3], wand:WAENDE[1], fenster:[.3,.72]}, "🌿", () => { for (let i = 0; i < 12; i++) oval(26 + i * 4.5, 36 - i * 2.3 + (i % 3) * 3, 3, 3, ["#8cc654","#d93456","#ffd23f"][i % 3]); });
+  zunft("schule", {a:98, h:52, dach:ZIEGEL, wand:WAENDE[5], fenster:[.2,.5,.8]}, "📚", () => { turm(4, -84, 12, 26, ZIEGEL, 30, ["#cdb98e","#efe0bd"]); oval(10, -100, 5, 6, "#e8c35a"); });
+  zunft("bibliothek", {a:100, h:66, hoch:true, dach:DAECHER[3], wand:STEIN, fenster:[.2,.5,.8]}, "📜");
+  zunft("badehaus", {dach:BLAU, wand:WAENDE[4], kamin:true, h:40, fenster:[.3,.7]}, "🛁", () => { oval(40, 30, 24, 11, "#8a5c34"); oval(40, 27, 20, 8, "#7fc8e0"); for (const x of [34,46]) oval(x, 14, 6, 6, "#ffffff77"); });
+  zunft("kaserne", {a:108, b:76, h:56, rh:34, dach:DAECHER[4], wand:STEIN, tor:true, fenster:[.2,.8]}, "⚔️", () => { turm(62, -6, 16, 74, BLAU, 34); for (const x of [30,40,50]) { linie("#7a5533", 2.5, [x, 40 - x * .4], [x, 4 - x * .4]); poly("#d5d9dd", [x-3,5-x*.4], [x,-6-x*.4], [x+3,5-x*.4]); } });
+  bild("kirche", () => { haus("kirche", {a:100, b:66, h:56, rh:48, dach:BLAU, wand:STEIN, fenster:[.25,.55,.85], fest:true}); turm(-44, 26, 19, 108, BLAU, 52); kreuz(-44, -130); });
+  bild("markt", () => {
+    for (const [x, y, f] of [[-38,6,"#c4473a"],[24,-20,"#3f74b0"],[30,24,"#d08c2c"]]) {
+      for (const d of [-26,26]) linie("#6b4424", 4, [x+d, y], [x+d, y-44]);
+      poly("#c08a50", [x-28,y-16], [x,y-30], [x+28,y-16], [x,y-2]); for (let i = 0; i < 5; i++) oval(x - 14 + i * 7, y - 17 + (i % 2) * 4, 4, 4, ["#d93456","#ffd23f","#8cc654"][i % 3]);
+      for (let i = 0; i < 6; i++) poly(i % 2 ? "#f4ead2" : f, [x-34+i*11.3,y-42], [x-34+(i+1)*11.3,y-42], [x,y-70]);
+      linie(f, 4, [x-34,y-42], [x+34,y-42]);
+    }
+    sack(-4, 34); fass(-66, 24);
+  });
+  bild("imkerei", () => { for (const [x, y] of [[-18,0],[18,4],[0,18]]) { poly("#6b4424", [x-12,y+6], [x+12,y+6], [x+10,y+2], [x-10,y+2]); for (let i = 0; i < 4; i++) oval(x, y - 3 - i * 7, 14 - i * 2.4, 5.5, i % 2 ? "#e0b060" : "#c8963f"); oval(x, y - 3, 3, 3, "#3b2515"); } for (let i = 0; i < 7; i++) oval(-30 + i * 10, -34 + (i * 13) % 18, 2.4, 1.8, "#ffd23f"); });
+  bild("garten", () => { oval(0, 8, 38, 19, "#5f8a3a"); for (let i = 0; i < 34; i++) { const a = z() * 6.283, d = Math.sqrt(z()), x = Math.cos(a) * d * 32, y = 8 + Math.sin(a) * d * 15; linie("#3f6a2a", 1.5, [x, y], [x, y - 7]); oval(x, y - 8, 3.4, 3.4, ["#e2477a","#ffd23f","#f4f0ff","#8a6ae0","#ff7a3a"][i % 5]); } });
+  bild("denkmal", () => { poly("#8f8d86", [-24,6], [0,18], [24,6], [24,-6], [0,6], [-24,-6]); poly("#c9c7be", [-24,-6], [0,-18], [24,-6], [0,6]); turm(0, -2, 8, 60, ["#d9d8d0","#a9a79f"], 14); oval(0, -82, 9, 12, "#ff8a1f"); oval(0, -79, 4.5, 7, "#ffe08a"); });
+  bild("magierturm", () => { turm(0, 16, 19, 112, ["#6a48a8","#47307a"], 52, ["#77728a","#a39db8"]); for (const y of [-30,-66]) { oval(9, y, 4.5, 8, "#3b2515"); oval(9, y, 3, 6, "#c9a0ff"); } oval(0, -156, 9, 9, "#c9a0ff"); oval(-2, -158, 3.5, 3.5, "#fff"); });
+  bild("rathaus", () => { haus("rathaus", {a:112, b:84, h:80, rh:42, hoch:true, dach:ZIEGEL, wand:WAENDE[1], fenster:[.18,.4,.62,.84], fest:true}); turm(-4, -92, 15, 46, BLAU, 40, STEIN); oval(4, -116, 7, 9, "#fff6e0"); linie("#333", 1.4, [4,-116], [4,-122]); linie("#333", 1.4, [4,-116], [8,-114]); linie("#3b2515", 3, [-4,-178], [-4,-194]); poly("#d9452e", [-4,-194], [20,-188], [-4,-182]); });
+  bild("kathedrale", () => { turm(36, -12, 17, 126, BLAU, 50, STEIN); haus("kathedrale", {a:110, b:76, h:74, rh:56, hoch:true, dach:DAECHER[4], wand:STEIN, fenster:[.2,.5,.8], fest:true}); turm(-52, 28, 20, 122, BLAU, 54, STEIN); kreuz(-52, -146); kreuz(36, -188); const [x, y] = [-20, -66]; oval(x, y, 11, 13, "#3b2515"); oval(x, y, 9, 11, "#ff9ad0"); linie("#3b2515", 2, [x-9,y], [x+9,y]); linie("#3b2515", 2, [x,y-11], [x,y+11]); });
 }
+// Welches Bild gehört zu diesem Haus? Eigene Bilder aus assets.js haben Vorrang.
+const hausBild = d => { const b = HAUS[d.stufe].bild; return eigene[b] ? b : b + "_" + (d.stil ?? (d.x * 7 + d.y * 13) % 6); };

@@ -39,3 +39,9 @@ Nebel verdeckt Unbekanntes. Draußen warten verlassene Dörfer und Monsternester
 - 26 Monster (`js/monsterbilder.js`), jede Nacht eine andere Mischung; sie greifen das Feuer an.
 - Palisade, Steinmauer, Tor (ziehen wie in Age of Empires), Wachturm, Feuerschale.
 - Arbeitsgebäude wirken nur mit eingesetzten Leuten (`js/herz.js`).
+
+## Stadt und Held
+
+- 21 weitere Gebäude, Häuser in sechs Varianten, Straßen zum Ziehen (`js/stadt.js`, `js/bauten.js`).
+- Zu Beginn erstellst du deinen Helden; er stirbt nie und sammelt Erfahrung.
+- Zwei weitere Feuerstufen für eine größere Stadt.

@@ -232,7 +232,7 @@ function maleDing(d, u, v) {
     schatten(u, v, 20, 8); setze(d.ruhe > 0 ? "busch_leer" : "busch", u + w, v + 4);
   } else if (d.art === "beet") { setze(d.ruhe > 0 ? "beet_leer" : "beet", u, v); }
   else if (GEBAEUDE.includes(d.art) && d.art !== "brunnen" && d.art !== "leuchtfeuer") {
-    const name = d.art === "huette" ? HAUS[d.stufe].bild : d.art === "holzhain" && d.ruhe > 0 ? "holzhain_leer" : d.art, klein = d.art === "latrine";
+    const name = d.art === "huette" ? hausBild(d) : d.art === "holzhain" && d.ruhe > 0 ? "holzhain_leer" : d.art, klein = d.art === "latrine";
     const o = 0;
     schatten(u, v + 10, klein ? 30 : 70, klein ? 12 : 30); setze(name, u, v); maleWimpel(d, u, v);
     if (name === "muehle" && !sprite(name).eigen) { for (let i = 0; i < 4; i++) { const w = t * .9 + i * 1.571; g.save(); g.translate(u + FLUEGEL[0], v + FLUEGEL[1]); g.rotate(w); linie("#5a3b24", 4, [0, 0], [58, 0]); poly("#f4ead2", [16, 2], [56, 2], [56, 16], [16, 12]); for (let k = 24; k < 56; k += 10) linie("#8a6a45", 1.2, [k, 2], [k, 14]); g.restore(); } oval(u + FLUEGEL[0], v + FLUEGEL[1], 6, 6, "#3b2515"); }
@@ -289,7 +289,7 @@ function glied(name, a, b, farbe, dicke) {
 function stamm(x, y, w = 0) { g.save(); g.translate(x, y); g.rotate(w); linie("#8a5a32", 10, [-15,0], [15,0]); oval(15, 0, 4, 5, "#e0b478"); oval(15, 0, 1.6, 2.2, "#8a5a32"); g.restore(); }
 
 function figur(l, i, pose, ph, hieb) {
-  const col = KLEIDER[i % 6], haar = istAlt(l) ? "#d9d6cf" : HAARE[i % 4], atem = Math.sin(t * 2.2 + i) * .5;
+  const col = l.held && S.held ? S.held.kleid : KLEIDER[i % 6], haar = l.held && S.held ? S.held.haar : istAlt(l) ? "#d9d6cf" : HAARE[i % 4], atem = Math.sin(t * 2.2 + i) * .5;
   let hueft = -22, neig = 0, beine = [[.08,0],[-.08,0]], arme = [[.14 + Math.sin(t*2+i)*.04, .18],[-.14, .18]], werkzeug = null;
   if (pose === "gehen") {
     const s = Math.sin(ph), c = Math.cos(ph); hueft = -22 - Math.abs(c) * 2.6 + 1.3; neig = .1;
@@ -316,6 +316,7 @@ function figur(l, i, pose, ph, hieb) {
   if ((pose === "sitzen" || pose === "essen") && !l.ohneSitz) {
     linie("#5c3d22", 11, [-13, -3], [6, -3]); linie("#8a5a32", 7, [-13, -5], [6, -5]); oval(7, -3.5, 4, 5.6, "#e0b478"); oval(7, -3.5, 1.8, 2.6, "#a5754a");
   }
+  if (l.held && S.held) maleUmhang(sch, hueft);
   bei(1, "#33251a"); arm(1, col); if (!eigene.oberarm) arm(1, "#00000044"); bei(0, "#4a3020");
   if (eigene.rumpf) glied("rumpf", [sch[0], sch[1] - 3], [0, hueft + 4], col, 14);
   else { poly(col, [-9, hueft+3], [sch[0]-8, sch[1]-1], [sch[0]+8, sch[1]-1], [9, hueft+3]); oval(sch[0], sch[1], 8, 4, col); linie("#4a3320", 3.2, [-8, hueft-3], [8, hueft-3]); linie("#ffffff33", 3, [sch[0]-5, sch[1]+1], [-5, hueft-7]); }
@@ -328,13 +329,14 @@ function figur(l, i, pose, ph, hieb) {
     oval(k[0] + 6, k[1] + 3.6, 2, 1.3, "#e8857099");
     form(haar, () => { g.moveTo(k[0]-10, k[1]+2); g.quadraticCurveTo(k[0]-13, k[1]-13, k[0]+1, k[1]-12); g.quadraticCurveTo(k[0]+13, k[1]-11, k[0]+10, k[1]-2); g.quadraticCurveTo(k[0]+1, k[1]-10, k[0]-3, k[1]-3); g.quadraticCurveTo(k[0]-6, k[1]+4, k[0]-10, k[1]+2); });
   }
+  if (l.held && S.held && l.beruf !== "wache") maleFrisur(k);
   const hand = arm(0, col, true);
   if (pose === "trommeln") { oval(13, -8, 8, 4, "#e0c9a0"); linie("#8a5a32", 9, [13, -7], [13, 0]); }
   if (l.flamme || l.beruf === "wache" && nacht > .5 && l.fackel > 0 && pose !== "liegen") {
     const f = (Math.sin(t * 11 + i) * 2 + 10) * (l.flamme ? 1 : .5 + l.fackel / 200);
     linie("#7a5533", 3.4, [hand[0]-1, hand[1]+8], [hand[0]+5, hand[1]-18]); oval(hand[0]+6, hand[1]-24, 6, f, "#ff7a1f"); oval(hand[0]+6, hand[1]-22, 3.2, f * .5, "#ffe08a");
   }
-  if (l.beruf === "wache" && l.bogen && pose !== "liegen") { g.strokeStyle = "#8a5a32"; g.lineWidth = 3; g.beginPath(); g.arc(hand[0] - 2, hand[1] - 4, 17, -1.25, 1.25); g.stroke(); linie("#eee", 1, [hand[0] + 3.5, hand[1] - 20], [hand[0] + 3.5, hand[1] + 12]); }
+  if ((l.beruf === "wache" || l.held) && l.bogen && pose !== "liegen") { g.strokeStyle = "#8a5a32"; g.lineWidth = 3; g.beginPath(); g.arc(hand[0] - 2, hand[1] - 4, 17, -1.25, 1.25); g.stroke(); linie("#eee", 1, [hand[0] + 3.5, hand[1] - 20], [hand[0] + 3.5, hand[1] + 12]); }
   if (l.beruf === "wache" && pose !== "liegen") {
     oval(k[0], k[1] - 7, 10, 6, "#8d9298"); poly("#8d9298", [k[0]-4, k[1]-11], [k[0], k[1]-18], [k[0]+4, k[1]-11]);
     if (!l.bogen && !(nacht > .5 && l.fackel > 0)) { linie("#7a5533", 2.6, [hand[0]+2, hand[1]+14], [hand[0]+2, hand[1]-30]); poly("#d5d9dd", [hand[0]-1.5, hand[1]-29], [hand[0]+2, hand[1]-39], [hand[0]+5.5, hand[1]-29]); }
@@ -391,6 +393,7 @@ function maleMensch(l, i, u, v) {
   figur(l, i, pose, ph, hieb);
   g.restore();
   if (schlaeft) zzz(u + 14, v - 14, i);
+  if (l.held && S.held) { g.font = "13px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("⭐", u, v - 52 * MENSCH - 8 + Math.sin(t * 3) * 2); }
   const not = l.schreck > 0 ? "❗" : l.spass?.lacht > 0 ? "😂" : l.durst < 30 ? "💧" : l.hunger < 30 ? "🍓" : l.wach < 20 && !schlaeft ? "💤" : null;
   if (not) { oval(u + 14, v - 42, 11, 10, "#fffdf5"); g.font = "12px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(not, u + 14, v - 41); }
 }
@@ -504,7 +507,7 @@ function zeichne(jetzt) {
     maleAugen();
     for (const d of S.dinge) {
       if (d.art === "leuchtfeuer" && d.an) { const [a, b] = schirm(d.x, d.y); schein(a, b - 50 * kam.z, 130 * kam.z, `rgba(255,140,40,${.5 * nacht})`); }
-      const name = d.art === "huette" ? HAUS[d.stufe].bild : d.art;
+      const name = d.art === "huette" ? hausBild(d) : d.art;
       if (FENSTER[name] && !sprite(name).eigen) { const [a, b] = schirm(...mitte(d)); for (const [ox, oy] of FENSTER[name]) schein(a + ox * kam.z, b + oy * kam.z, 24 * kam.z, `rgba(255,196,80,${.85 * nacht})`); }
     }
     for (let i = 0; i < 30; i++) {

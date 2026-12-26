@@ -40,6 +40,7 @@ function schreckKarte(k) {
 /* ----- Die Nacht: die Monster wollen ans Feuer ----- */
 let feuerAlarm = -99, flammenUhr = 0;
 const MAUERN = ["palisade","mauer","tor","feuerschale"];
+const ZUG = k => MAUERN.includes(k) || k === "weg";
 function greifeMauer(m, d, dt) {
   if ((m.schlag -= dt) > 0) return;
   const a = ART[m.art]; m.schlag = a.takt; m.stoss = .3;
@@ -50,7 +51,7 @@ function greifeMauer(m, d, dt) {
 function greifeFeuer(m, dt) {
   if ((m.schlag -= dt) > 0) return;
   const a = ART[m.art]; m.schlag = a.takt; m.stoss = .3;
-  S.glut = Math.max(0, S.glut - a.schaden * (a.glut || 1) * .3 * (nachtNr() < 3 ? .5 : 1));
+  S.glut = Math.max(0, S.glut - a.schaden * (a.glut || 1) * .3 * feuerSchutz() * (nachtNr() < 3 ? .5 : 1));
   effekt({art:"splitter", x:MITTE, y:MITTE, was:"gold"}); ton("treffer");
   if (t - feuerAlarm > 12) { feuerAlarm = t; rot(); melde(`🔥 ${a.name} greift euer Feuer an!`); }
 }
@@ -163,8 +164,8 @@ Object.assign(BAUTEN, {
   wachturm:{name:"Wachturm",bild:"🗼",holz:25,stein:20,dauer:18,g:1,hilfe:"1 Schütze"},
 });
 GEBAEUDE.push("wachturm");
-const istMauer = k => k === "palisade" || k === "mauer";
-const sofort = k => MAUERN.includes(k);
+const istMauer = k => k === "palisade" || k === "mauer" || k === "weg";
+const sofort = k => ZUG(k);
 // Kacheln von Anfang bis Ende, immer Kante an Kante (keine Lücken an Ecken).
 function mauerFelder(p) {
   let x = p.x, y = p.y; const liste = [[x, y]], x2 = p.x2 ?? x, y2 = p.y2 ?? y, dx = Math.abs(x2 - x), dy = Math.abs(y2 - y);
@@ -173,6 +174,7 @@ function mauerFelder(p) {
 }
 function mauerPlatz(x, y, k) {
   const d = dingBei(x, y);
+  if (k === "weg") return imLicht(x, y) && !gebauterWeg(x, y) && !(x === MITTE && y === MITTE) && (!d || raeumbar(d));
   if (Math.hypot(x - MITTE, y - MITTE) < 2.2 || !imLicht(x, y)) return false;
   return !d || raeumbar(d) || d.art !== k && (k === "tor" || k === "feuerschale" || k === "mauer") && (d.art === "palisade" || d.art === "mauer");
 }
@@ -184,6 +186,11 @@ function mauerGrund() {
 }
 function baueMauer() {
   const grund = mauerGrund(); if (grund) return melde(grund);
+  if (wahl === "weg") {
+    const felder_ = mauerListe(); zahle(mauerKosten(felder_.length));
+    for (const [x, y] of felder_) { S.pfad[nr(x, y)] = -1; effekt({art:"staub", x, y, g:.4}); }
+    const [x, y] = felder_.at(-1); plan = {x, y, x2:x, y2:y, fertig:true}; anzeige(); return sichern();
+  }
   const liste = mauerListe(), alt = [], neu = liste.map(([x, y]) => ({art:wahl, x, y, ruhe:0, leben:MAUERLEBEN[wahl]}));
   for (const d of neu) { const o = dingBei(d.x, d.y); if (o) { alt.push(o); nimm(o); } lege(d); }
   if (sperrtAlles()) { for (const d of neu) nimm(d); alt.forEach(lege); return melde("So wäre jemand eingesperrt. Lass eine Lücke und setze dort ein Tor."); }
@@ -193,10 +200,10 @@ function baueMauer() {
 }
 function sperrtAlles() {
   const da = new Set([nr(MITTE, MITTE + 1)]), rand = [[MITTE, MITTE + 1]]; let weit_ = false;
-  while (rand.length) { const [x, y] = rand.pop(); if (Math.hypot(x - MITTE, y - MITTE) > 18) { weit_ = true; continue; } for (const [a, b] of schritte(x, y)) { const k = nr(x + a, y + b); if (!da.has(k)) { da.add(k); rand.push([x + a, y + b]); } } }
+  while (rand.length) { const [x, y] = rand.pop(); if (Math.hypot(x - MITTE, y - MITTE) > radius() + 4) { weit_ = true; continue; } for (const [a, b] of schritte(x, y)) { const k = nr(x + a, y + b); if (!da.has(k)) { da.add(k); rand.push([x + a, y + b]); } } }
   const dran = d => { const gr = groesseVon(d); for (let j = -1; j <= gr; j++) for (let i = -1; i <= gr; i++) if (da.has(nr(d.x + i, d.y + j))) return true; return false; };
-  return !weit_ || S.leute.some(l => { const x = Math.round(l.x), y = Math.round(l.y); return begehbar(x, y) && Math.hypot(x - MITTE, y - MITTE) < 17 && !da.has(nr(x, y)); })
-    || S.dinge.some(d => GEBAEUDE.includes(d.art) && !ORTE.includes(d.art) && Math.hypot(d.x - MITTE, d.y - MITTE) < 16 && !dran(d));
+  return !weit_ || S.leute.some(l => { const x = Math.round(l.x), y = Math.round(l.y); return begehbar(x, y) && Math.hypot(x - MITTE, y - MITTE) < radius() + 3 && !da.has(nr(x, y)); })
+    || S.dinge.some(d => GEBAEUDE.includes(d.art) && !ORTE.includes(d.art) && Math.hypot(d.x - MITTE, d.y - MITTE) < radius() + 2 && !dran(d));
 }
 function maleMauerPlan() {
   const gut = !mauerGrund(), z = kam.z, felder_ = istMauer(wahl) ? mauerFelder(plan) : [[plan.x, plan.y]];
@@ -242,6 +249,7 @@ platzhalter.wachturm = vorlage(120, 200, 60, 165, () => {
 });
 
 /* ----- Arbeitsplätze: ohne Menschen tut sich nichts ----- */
+const TEXTE_STADT = {};
 const PLATZ = {jagdhuette:2, muehle:1, baeckerei:1, fischerhuette:2, stall:2, holzhain:2, steinmine:3, goldmine:3, werkbank:1, wachturm:1};
 const stelleVon = d => d.x + "," + d.y;
 const arbeiter = d => S.leute.filter(l => l.stelle === stelleVon(d));
@@ -274,16 +282,16 @@ function herzSchritt(dt) {
   for (const l of S.leute) l.frost = Math.max(0, (l.frost || 0) - dt);
   if ((turmUhr += dt) < 1.5) return;
   turmUhr = 0;
-  for (const d of S.dinge) if (d.art === "wachturm" && arbeiter(d).some(l => l.tun?.da)) {
-    const z = feinde().find(m => Math.hypot(m.x - d.x, m.y - d.y) < 7.5); if (!z) continue;
-    effekt({art:"pfeil", x:d.x, y:d.y, zx:z.x, zy:z.y}); ton("pfeil"); triff(z, 1 + .25 * stufeVon("waffen"), {x:d.x, y:d.y});
+  for (const d of S.dinge) if ((d.art === "wachturm" || d.art === "magierturm") && arbeiter(d).some(l => l.tun?.da)) {
+    const magie = d.art === "magierturm", z = feinde().find(m => Math.hypot(m.x - d.x, m.y - d.y) < (magie ? 9 : 7.5)); if (!z) continue;
+    effekt({art:"pfeil", x:d.x, y:d.y, zx:z.x, zy:z.y}); ton("pfeil"); triff(z, (magie ? 2.5 : 1) + .25 * stufeVon("waffen"), {x:d.x, y:d.y}); if (magie) effekt({art:"staub", x:z.x, y:z.y, g:.6});
   }
 }
 // Leere Arbeitsplätze melden sich.
 function maleStellen() {
   g.save(); g.setTransform(DPR, 0, 0, DPR, 0, 0); g.textAlign = "center"; g.textBaseline = "middle";
   for (const d of S.dinge) if (PLATZ[d.art] && !arbeiter(d).length && erkundet(d.x, d.y)) {
-    const [x, y] = mitte(d), [u, v] = schirm(x, y), o = v - (d.art === "wachturm" ? 175 : 105) * kam.z + Math.sin(t * 3) * 3;
+    const [x, y] = mitte(d), [u, v] = schirm(x, y), o = v - (["wachturm","magierturm","kirche","kathedrale"].includes(d.art) ? 175 : 105) * kam.z + Math.sin(t * 3) * 3;
     oval(u, o, 17, 16, "#1f1813ee"); g.font = "16px system-ui"; g.fillText("👤", u, o); g.fillStyle = "#ffd23f"; g.font = "bold 14px system-ui"; g.fillText("?", u + 11, o - 9);
   }
   g.restore();

@@ -23,7 +23,7 @@ const BAUTEN = {
   jagdhuette:{name:"Jagdhütte",bild:"🏹",holz:30,stein:10,dauer:16,g:2,hilfe:"Jäger jagen selbst"},
   weg:{name:"Weg",bild:"🟫",holz:0,stein:1,dauer:1.5,g:1,hilfe:"schneller"},
 };
-const FEUER = [null, {r:8}, {r:11,holz:60,stein:25}, {r:14,holz:120,stein:70,gold:20}, {r:17,holz:220,stein:150,gold:60}];
+const FEUER = [null, {r:8}, {r:11,holz:60,stein:25}, {r:14,holz:120,stein:70,gold:20}, {r:17,holz:220,stein:150,gold:60}, {r:22,holz:400,stein:250,gold:120}, {r:27,holz:650,stein:450,gold:250}];
 const RUHE = {beet:14};
 
 let S, wahl = null, gewaehlt = null, gewaehlte = [];
@@ -86,9 +86,9 @@ const zahle = k => { S.holz -= k.holz || 0; S.essen -= k.essen || 0; S.xp -= k.x
 const HAUS = [null, {name:"Kate", bild:"kate", betten:1}, {name:"Haus", bild:"haus", betten:2, holz:20, stein:5, dauer:14}, {name:"Großes Haus", bild:"grosshaus", betten:4, holz:40, stein:40, gold:10, dauer:30}];
 const GEBAEUDE = ["stall","muehle","baeckerei","fischerhuette","jagdhuette","huette","brunnen","lager","latrine","werkbank","wachhaus","leuchtfeuer"];
 const anzahl = art => S.dinge.filter(d => d.art === art).length;
-const wachPlaetze = () => 2 * anzahl("wachhaus");
-const betten = () => 4 + S.dinge.reduce((n, d) => n + (d.art === "huette" ? HAUS[d.stufe].betten : 0), 0);
-const drinnen = l => !!l.tun?.da && (l.tun.art === "schlafen" && l.tun.bett || !!l.tun.haus);
+const wachPlaetze = () => 2 * anzahl("wachhaus") + 3 * anzahl("kaserne");
+const betten = () => 4 + S.dinge.reduce((n, d) => n + (d.art === "huette" ? HAUS[d.stufe].betten : d.art === "herrenhaus" ? 6 : d.art === "rathaus" ? 4 : 0), 0);
+const drinnen = l => !!l.ko || !!l.tun?.da && (l.tun.art === "schlafen" && l.tun.bett || !!l.tun.haus);
 
 function hausAusbauen(d) {
   const n = HAUS[d.stufe + 1];
@@ -263,7 +263,7 @@ function reise(l, a, dt, tempo, x, y, g, at) {
 }
 
 const baustelle = (x, y) => x === MITTE && y === MITTE ? S.ausbau : (dingBei(x, y)?.art === "bau" ? dingBei(x, y) : null);
-const dauer = b => b === S.ausbau ? [0, 20, 35, 60][S.stufe] : b.was === "huette" && b.stufe > 1 ? HAUS[b.stufe].dauer : BAUTEN[b.was].dauer;
+const dauer = b => b === S.ausbau ? [0, 20, 35, 60, 90, 120][S.stufe] : b.was === "huette" && b.stufe > 1 ? HAUS[b.stufe].dauer : BAUTEN[b.was].dauer;
 
 function fertig(b) {
   if (b === S.ausbau) { S.ausbau = null; S.stufe++; S.glut = 100; effekt({art:"lodern", x:MITTE, y:MITTE}); melde("Das Feuer lodert auf. Die Dunkelheit weicht zurück."); }
@@ -292,6 +292,7 @@ function lebe(l, i, dt) {
   l.pause = Math.max(0, l.pause - dt);
   l.blase = Math.max(0, (l.blase ?? 50 + Math.random() * 50) - dt / 4);
 
+  if (l.ko) { if (nachtWert() < .3) { l.ko = false; l.leben = maxLeben(l); melde(`✨ ${l.name} steht wieder.`); } return; }
   const t0 = l.tun;
   if (l.schreck > 0) { l.schreck -= dt; return; }          // vor Schreck erstarrt
   if (t0 && nachtWert() > .6 && l.beruf !== "wache" && ["sammeln","anzuenden","bauen","werkeln","jagen"].includes(t0.art) && !t0.befehl && !sicher(t0.x, t0.y)) { l.tun = null; }
@@ -301,11 +302,11 @@ function lebe(l, i, dt) {
   }
   if (!l.tun && l.pause <= 0) { l.tun = plane(l); if (!l.tun) l.pause = 1; }
 
-  let tempo = l.hunger <= 0 || l.durst <= 0 || l.wach <= 0 ? .9 : 1.7 * vielfaltBonus() * (1 + .08 * stufeVon("stiefel")) * (hatSchatz("feder") ? 1.12 : 1) * (istAlt(l) ? .85 : 1) * (l.frost ? .55 : 1);
+  let tempo = l.hunger <= 0 || l.durst <= 0 || l.wach <= 0 ? .9 : 1.7 * vielfaltBonus() * (1 + .08 * stufeVon("stiefel")) * (hatSchatz("feder") ? 1.12 : 1) * (istAlt(l) ? .85 : 1) * (l.frost ? .55 : 1) * stadtTempo() * heldTempo(l);
   if (l.angst > 0) { l.angst -= dt; tempo = 2.6; }
   if (l.beruf === "wache" && nachtWert() > .5 && l.fackel > 0) l.fackel -= dt * 1.6 / (1 + .3 * stufeVon("fackeln"));
   if (l.tun?.art === "hoehle") return inDerHoehle(l, l.tun, dt, tempo);
-  if (l.beruf === "wache" && wacheKampf(l, dt, tempo)) return;
+  if ((l.beruf === "wache" || kaempfer(l)) && wacheKampf(l, dt, tempo)) return;
   if (l.tun?.art === "angriff") { const z = feindMit(l.tun.ziel); if (z) return kaempfe(l, l.tun, z, dt, tempo); l.tun = null; return; }
   const a = l.tun, wx = MITTE + Math.cos(i * 2.4) * 1.5, wy = MITTE + Math.sin(i * 2.4) * 1.5;
   // Am Feuer: jeder hat seinen Platz im Ring.
@@ -443,7 +444,7 @@ function lebe(l, i, dt) {
     const amFeuer = b === S.ausbau;
     if (unterwegs(amFeuer ? zumFeuer() : reise(l, a, dt, tempo, b.x, b.y, groesseVon(b)))) return;
     b.material = true; l.traegt = false; a.da = true;
-    b.fort += eile; a.zeit += eile;
+    b.fort += eile * (heldKlasse(l) === "baumeister" ? 2.8 : 1); a.zeit += eile;
     if (b.fort >= dauer(b)) { fertig(b); weg(); }
   }
 }
@@ -451,7 +452,7 @@ function lebe(l, i, dt) {
 let verblasst = 0;
 function schritt(dt) {
   S.zeit += dt;
-  S.glut = Math.max(0, S.glut - dt * (0.5 + 0.25 * S.stufe) / (1 + .2 * stufeVon("glut")) / (hatSchatz("stein") ? 1.3 : 1));
+  S.glut = Math.max(0, S.glut - dt * (0.5 + 0.25 * Math.min(4, S.stufe)) / (1 + .1 * Math.min(3, anzahl("denkmal"))) / (1 + .2 * stufeVon("glut")) / (hatSchatz("stein") ? 1.3 : 1));
   while (S.glut <= 60 && S.holz >= 1) { S.holz -= 1; S.glut += 8; }
   for (const d of [...S.dinge]) if (d.ruhe > 0) { d.ruhe -= dt; if (d.ruhe <= 0 && d.art === "stumpf") nimm(d); }
   if ((S.reisig = (S.reisig || 0) + dt) > 30) {       // Reisig liegt immer irgendwo herum: keine Sackgasse
@@ -462,7 +463,7 @@ function schritt(dt) {
       if (!belegt(x, y) && !gebauterWeg(x, y)) { lege({art:"reisig", x, y, ruhe:0, menge:VORRAT.reisig}); break; }
     }
   }
-  nachtSchritt(dt); tierSchritt(dt); kampfSchritt(dt); reichSchritt(); orteSchritt(dt); herzSchritt(dt);
+  nachtSchritt(dt); tierSchritt(dt); kampfSchritt(dt); reichSchritt(); orteSchritt(dt); herzSchritt(dt); stadtSchritt(dt);
   if ((verblasst += dt) > 25) { verblasst = 0; for (const k in S.pfad) if (S.pfad[k] > 0 && --S.pfad[k] <= 0) delete S.pfad[k]; }
   S.leute.forEach((l, i) => lebe(l, i, dt));
 
