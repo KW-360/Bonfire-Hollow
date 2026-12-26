@@ -13,3 +13,7 @@ Der Spielstand bleibt auf dem Gerät.
 3. Monster und Verteidigung
 4. Große Karte mit Biomen, Höhlen und Schätzen
 5. Upgrades, Forschung, Familien, Außenposten
+
+## Eigene Grafiken einsetzen
+
+Alle Grafiken im Spiel sind gezeichnete Platzhalter. Eigene Bilder (PNG mit transparentem Hintergrund, eng zugeschnitten) kommen in den Ordner `assets/` und werden in `assets.js` eingetragen. Dort stehen auch die Namen.
