@@ -150,7 +150,7 @@ function gegnerZahl(w) {
   for (let i = 1; i < KURVE.length; i++) if (w <= KURVE[i][0]) { const [a, b] = [KURVE[i - 1], KURVE[i]]; return Math.round(a[1] + (b[1] - a[1]) * (w - a[0]) / (b[0] - a[0])); }
   return 15;
 }
-const staerke = stufe => (1 + (sanft() ? .04 : .09) * (stufe - 1)) * (stufe > 25 ? 1.1 ** (stufe - 25) : 1);
+const staerke = stufe => (1 + (sanft() ? .04 : .09) * (stufe - 1)) * (sanft() ? 1 : 1.07 ** Math.max(0, stufe - 13) * 1.08 ** Math.max(0, stufe - 19) * 1.07 ** Math.max(0, stufe - 22)) * (stufe > 25 ? 1.08 ** (stufe - 25) : 1);
 function starteWelle(boss) {
   const w = welle(); if (S.start || S.ende || boss && w.aktiv?.boss) return;
   const alt = w.aktiv;
@@ -181,12 +181,12 @@ function randOrt(richtung) {
 }
 function rufeGegner(k, richtung, stufe) {
   const [x, y] = randOrt(richtung);
-  const m = neuerFeind(k, x, y, {blick:1, kraft:1 + Math.min(2.5, .04 * (stufe - 1))});
+  const m = neuerFeind(k, x, y, {blick:1, kraft:1 + Math.min(2.5, .04 * (stufe - 1)) + (sanft() ? 0 : .1 * Math.max(0, stufe - 14) + .15 * Math.max(0, stufe - 19))});
   m.max = m.leben = Math.ceil(ART[k].leben * staerke(stufe)); MONSTER.push(m);
   if (!(S.kennt ||= []).includes(k)) { S.kennt.push(k); schreckKarte(k); }
   return m;
 }
-const maxLebend = () => sanft() ? 80 : 260;
+const maxLebend = () => sanft() ? 80 : 320;
 function welleSchritt(dt) {
   const w = welle();
   if (!w.aktiv) {
@@ -197,10 +197,11 @@ function welleSchritt(dt) {
   }
   const a = w.aktiv; a.zeit += dt;
   if (a.rest > 0) {
-    a.uhr += dt * Math.max(.8, a.gesamt / 80);
+    a.uhr += dt * Math.max(.8, a.gesamt / 60);
     let platz = maxLebend() - MONSTER.length;
     while (a.uhr >= 1 && a.rest > 0 && platz > 0) {
-      const ri = Math.random() * 6.283, k = S.thema[Math.floor(Math.random() * S.thema.length)];
+      const ri = Math.random() * 6.283; let k = S.thema[Math.floor(Math.random() * S.thema.length)];
+      for (let i = 0; i < 2 && ART[k].wert >= 10; i++) k = S.thema[Math.floor(Math.random() * S.thema.length)];   // große Brocken sind seltener
       for (let i = Math.min(a.rest, platz, Math.ceil(a.uhr), 3); i > 0; i--) { rufeGegner(ART[k].riese ? "A" : k, ri, a.stufe); a.rest--; a.uhr--; platz--; }
     }
     a.uhr = Math.min(a.uhr, 3);
@@ -209,6 +210,11 @@ function welleSchritt(dt) {
   if ((a.haengt = (a.haengt || 0) + dt) > 8) {
     a.haengt = 0;
     for (const m of MONSTER) { if (!m.raub && !m.boss && m.stoss <= -8 && Math.hypot(m.x - (m.hx ?? 0), m.y - (m.hy ?? 0)) < .6) [m.x, m.y] = randOrt(Math.random() * 6.283); m.hx = m.x; m.hy = m.y; }
+  }
+  // Nachzügler dürfen die Nacht nicht endlos machen: die Morgendämmerung verbrennt sie.
+  if (a.rest <= 0 && a.zeit > 240 && MONSTER.filter(m => !m.raub).length <= 15) {
+    if (!a.daemmert) { a.daemmert = true; melde("🌅 Die Morgendämmerung verbrennt die letzten Gegner."); }
+    for (const m of [...MONSTER]) if (!m.raub) { if (m.art !== "mutterschiff") triff(m, m.max * .05 * dt, {x:m.x, y:m.y}); else if (a.zeit > 480) MONSTER.splice(MONSTER.indexOf(m), 1); }
   }
   if (a.rest <= 0 && !MONSTER.some(m => !m.raub)) return endeWelle(true);
   if (sanft() && a.zeit > 150) return endeWelle(false);
@@ -265,7 +271,7 @@ function armeeSchritt(dt) {
     const s = SOLDAT[u.typ];
     u.schlag -= dt; u.stoss = (u.stoss || 0) - dt;
     let z = null, nah = S.marsch ? 9 : 14;
-    const basis_ = S.marsch || {x:MITTE, y:MITTE}, bereich = S.marsch ? 11 : radius() + 4;     // nicht endlos hinterherlaufen
+    const basis_ = S.marsch || {x:MITTE, y:MITTE}, bereich = S.marsch ? 11 : radius() + (imAlarm() ? 10 : 4);     // nicht endlos hinterherlaufen
     for (const m of gegner) { const e = Math.hypot(m.x - u.x, m.y - u.y); if (e > s.reich && !m.raub && Math.hypot(m.x - basis_.x, m.y - basis_.y) > bereich) continue; if (e < Math.max(nah, s.reich)) { z = m; nah = e; } }
     if (!z) u.leben = Math.min(soldatLeben(u), u.leben + dt * 3);
     if (s.heilt) {   // Heilerinnen kümmern sich um die Verletzten statt zu kämpfen

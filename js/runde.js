@@ -62,7 +62,10 @@ function einteilen(laut = true) {
   const offen = () => S.dinge.filter(d => PLATZ[d.art] && arbeiter(d).length < PLATZ[d.art]).sort((a, b) => arbeiter(a).length - arbeiter(b).length);
   // Zuerst die Grundversorgung, dann die Betriebe, der Rest sammelt.
   const sammler = k => S.leute.filter(l => l.beruf === k && !l.stelle).length;
-  const schicke = l => { const k = Object.keys(ROHSTOFFE_GEWICHT).sort((a, b) => sammler(a) / ROHSTOFFE_GEWICHT[a] - sammler(b) / ROHSTOFFE_GEWICHT[b])[0]; Object.assign(l, {beruf:k, tun:null, ort:null, pause:0, ohne:false}); n++; };
+  // Wovon am wenigsten da ist (gemessen am Bedarf), dorthin geht der Nächste.
+  const bedarf = k => (S[k] + 60) / ROHSTOFFE_GEWICHT[k] * (1 + sammler(k));
+  const schicke = l => { const k = Object.keys(ROHSTOFFE_GEWICHT).sort((a, b) => bedarf(a) - bedarf(b))[0]; Object.assign(l, {beruf:k, tun:null, ort:null, pause:0, ohne:false}); n++; };
+  umverteilen();
   for (const k of ["holz","essen"]) if (!sammler(k) && !S.leute.some(l => l.beruf === k) && frei_.length) { const l = frei_.shift(); Object.assign(l, {beruf:k, tun:null, ort:null, pause:0}); n++; }
   for (const d of offen()) while (arbeiter(d).length < PLATZ[d.art]) {
     let l = frei_.shift();
@@ -79,6 +82,20 @@ function einteilen(laut = true) {
   }
 }
 
+// Sammler, die vom Überfluss zum Mangel wechseln.
+function umverteilen() {
+  const arten = Object.keys(ROHSTOFFE_GEWICHT), voll = arten.slice().sort((a, b) => S[b] - S[a]), wer = k => S.leute.filter(l => l.beruf === k && !l.stelle && !l.held && !l.tun?.befehl);
+  const von = voll.find(k => wer(k).length > 1), nach = voll[voll.length - 1];
+  if (von && S[von] > 300 && S[von] > 4 * (S[nach] + 30)) for (const l of wer(von).slice(0, Math.ceil(wer(von).length / 4))) Object.assign(l, {beruf:nach, tun:null, ort:null, pause:0, ohne:false});
+}
+
+/* ----- Tauschen am Markt ----- */
+const TAUSCH_WARE = {holz:"🪵", essen:"🍞", stein:"🪨", gold:"🪙"};
+function tauschKnoepfe() {
+  const mehr = Object.keys(TAUSCH_WARE).sort((a, b) => S[b] - S[a])[0], n = Math.max(100, Math.floor(S[mehr] / 4));
+  return Object.keys(TAUSCH_WARE).filter(k => k !== mehr).map(k => ({text:`⚖️ ${TAUSCH_WARE[k]} kaufen<small>${n} ${TAUSCH_WARE[mehr]} ➜ ${Math.floor(n / 3)} ${TAUSCH_WARE[k]}</small>`, aus:S[mehr] < n, tun:() => { S[mehr] -= n; S[k] += Math.floor(n / 3); ton("knopf"); sichern(); }}));
+}
+
 /* ----- Große Felder ----- */
 Object.assign(BAUTEN.beet, {name:"Feld (ziehen)", holz:4, hilfe:"je Stück"});
 let feldUhr = 0;
@@ -91,6 +108,7 @@ function feldSchritt(dt) {
 
 /* ----- Neuigkeiten: blinken, bis man hingeschaut hat ----- */
 const NEUES = [
+  {k:"tausch", wenn:() => anzahl("markt") > 0 && Math.max(S.essen, S.holz) > 800, text:"Zu viel von etwas? Tippe den <b>Markt</b> an und <b>tausche</b>.", ziel:"d-bauen"},
   {k:"wunder", wenn:() => epoche() >= 1 && !Object.keys(WUNDER).some(hatWunder), text:"Du kannst ein <b>Weltwunder</b> bauen: Bauen ➜ Wunder.", ziel:"d-bauen"},
   {k:"posten", wenn:() => S.dinge.some(d => SELTENES[d.art] && erkundet(d.x, d.y)) && epoche() >= 1, text:"Seltene Schätze antippen: dort kannst du einen <b>Außenposten</b> errichten.", ziel:"d-armee"},
   {k:"faehig", wenn:() => !document.getElementById("faehig").hidden, text:"Dein Held hat <b>Fähigkeiten</b>: links antippen!", ziel:"f-meteor"},
@@ -109,11 +127,12 @@ const NEUES = [
   {k:"karte", wenn:() => (S.armee || []).length >= 4, text:"Deine Armee deckt die Karte auf. <b>Marschiere</b> ins Dunkle.", ziel:"d-armee"},
 ];
 function neuGesehen(k) { (S.neu ||= {})[k] = 1; sichern(); }
-let neuJetzt = null, neuUhr = 0;
+let neuJetzt = null, neuSeit = 0;
 function neuSchritt() {
   const kasten = document.getElementById("neu-kasten");
   if (S.start || S.ende) { kasten.hidden = true; return; }
-  if (!neuJetzt) neuJetzt = NEUES.find(n => !S.neu?.[n.k] && n.wenn()) || null;
+  if (!neuJetzt) { neuJetzt = NEUES.find(n => !S.neu?.[n.k] && n.wenn()) || null; neuSeit = Date.now(); }
+  if (neuJetzt && Date.now() - neuSeit > 45000) { neuFertig(); neuJetzt = null; }   // wer nicht will, wird nicht ewig erinnert
   kasten.hidden = !neuJetzt;
   for (const e of document.querySelectorAll(".blink")) if (!neuJetzt || e.id !== neuJetzt.ziel) e.classList.remove("blink");
   if (!neuJetzt) return;
@@ -128,16 +147,48 @@ function neuZeigen() {
 }
 addEventListener("click", e => { if (neuJetzt && e.target.closest?.("#" + neuJetzt.ziel)) neuFertig(); }, true);
 
+/* ----- Frisch freigeschaltet: blinkt, bis man es angetippt hat ----- */
+function freigeschaltet() {
+  return [...Object.keys(AB).filter(k => AB[k] > 0 && BAUTEN[k] && !gesperrt(k) && Object.values(GRUPPEN).some(g => g.includes(k))).map(k => "b-" + k),
+    ...Object.keys(SOLDAT).filter(k => !SOLDAT[k].nie && !["schwert","bogen"].includes(k) && !sperrGrund(k, SOLDAT[k])).map(k => "a-" + k)];
+}
+let neuheitUhr = 0, ungesehen = [];
+const neuName = id => id[0] === "b" ? BAUTEN[id.slice(2)].name : SOLDAT[id.slice(2)].name;
+function neuheiten() {
+  if (S.start) return;
+  if (Date.now() - neuheitUhr > 900) {
+    neuheitUhr = Date.now();
+    const alle = freigeschaltet();
+    if (!S.gemeldet) { S.gesehen = Object.fromEntries(alle.map(id => [id, 1])); S.gemeldet = {...S.gesehen}; }
+    const frisch = alle.filter(id => !S.gemeldet[id]);
+    if (frisch.length) { for (const id of frisch) S.gemeldet[id] = 1; melde(`✨ NEU: ${frisch.slice(0, 3).map(neuName).join(", ")}${frisch.length > 3 ? ` und ${frisch.length - 3} weitere` : ""}`); ton("schatz"); }
+    ungesehen = alle.filter(id => !S.gesehen[id]);
+  }
+  for (const e of document.querySelectorAll(".neuheit")) e.classList.remove("neuheit");
+  const zeige = id => document.getElementById(id)?.classList.add("neuheit");
+  for (const id of ungesehen) zeige(id);
+  if (ungesehen.some(id => id[0] === "b")) {
+    zeige("d-bauen");
+    for (const b of document.querySelectorAll("#reiter button")) if (GRUPPEN[b.dataset.g].some(k => ungesehen.includes("b-" + k))) b.classList.add("neuheit");
+  }
+  if (ungesehen.some(id => id[0] === "a")) zeige("d-armee");
+}
+addEventListener("click", e => {
+  const id = e.target.closest?.("button")?.id; if (!id || !ungesehen.includes(id)) return;
+  S.gesehen[id] = 1; ungesehen = ungesehen.filter(u => u !== id);
+}, true);
+
 /* ----- Ein Takt ----- */
 let autoUhr = 0;
 function rundeSchritt(dt) {
   if (!S.boniDa && !S.start && S.held && S.leute.length) gibBoni();
   feldSchritt(dt);
-  if (S.auto && (autoUhr += dt) > 4) { autoUhr = 0; if (unbeschaeftigt().some(l => !l.tun?.befehl)) einteilen(false); }
+  if (S.auto && (autoUhr += dt) > 4) { autoUhr = 0; umverteilen(); if (unbeschaeftigt().some(l => !l.tun?.befehl)) einteilen(false); }
   const st = S.stat ||= {wellen:0, besiegt:0, groesste:0, leute:0};
   st.leute = Math.max(st.leute, S.leute.length);
   if (S.glut <= 0 && imAlarm() && pow("phoenix") > (S.phoenix || 0)) { S.phoenix = (S.phoenix || 0) + 1; S.glut = 70; effekt({art:"lodern", x:MITTE + .5, y:MITTE + .5}); melde("🔥 Phönixfeuer! Die Flamme entfacht sich neu."); ton("sieg"); }
   if (sanft()) S.glut = Math.max(S.glut, 15);
+  else if (!imAlarm()) S.glut = Math.max(S.glut, 25);   // Tagsüber glimmt es immer: verloren wird nur im Kampf
   else if (S.glut <= 0 && imAlarm()) { if ((S.aus = (S.aus || 0) + dt) > 5) rundeEnde("feuer"); }
   else S.aus = 0;
 }

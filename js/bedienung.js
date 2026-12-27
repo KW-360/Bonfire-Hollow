@@ -114,6 +114,10 @@ function wacheEinteilen(richtung) {
   melde(richtung > 0 ? l.name + " hält jetzt Wache." : l.name + " ist wieder frei.");
 }
 function hausKnoepfe(d) {
+  if (typeof d === "object" && d.art === "markt") return [...tauschKnoepfe(), ...hausKnoepfeSonst(d)];
+  return hausKnoepfeSonst(d);
+}
+function hausKnoepfeSonst(d) {
   if (typeof d === "object" && SELTENES[d.art]) return postenKnoepfe(d);
   if (d === "haendler") return haendlerKnoepfe();
   const liste = [];
@@ -405,7 +409,7 @@ function bild(ms) {
   if (!haelt() && !S.start && !S.ende) { schritt(dt); seitSichern += dt; }
   if ((kartenUhr += dt) > .4) { kartenUhr = 0; maleKarte(); }
   if (seitSichern > 10) { seitSichern = 0; sichern(); }
-  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleStufen(); maleMeteor(); maleZeiger(); } anzeige(); startText(); zeichneInnen(); neuSchritt();
+  zeichne(ms / 1000); maleStart(); maleVorschau(); if (!S.start) { maleKampf(); maleBlasen(); maleStellen(); maleStufen(); maleMeteor(); maleZeiger(); } anzeige(); startText(); zeichneInnen(); neuSchritt(); neuheiten();
   requestAnimationFrame(bild);
 }
 addEventListener("resize", groesse);

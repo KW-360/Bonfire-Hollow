@@ -13,15 +13,17 @@ Alle Grafiken im Spiel sind gezeichnete Platzhalter. Eigene Bilder (PNG mit tran
 
 ## Spielen
 
-Am Anfang erstellst du deinen Helden und wählst den Platz für dein Feuer. Es ist immer Nacht.
+Am Anfang erstellst du deinen Helden, wählst die Spielweise und den Platz für dein Feuer.
 
-Unten liegen vier Knöpfe:
+- **⚔️ Normal:** 5 Minuten Tag, dann die Nacht mit einer Horde. Sie wird jede Nacht größer. Geht das Feuer aus, endet die Runde, und du kaufst mit Funken Boni für die nächste.
+- **🌿 Entspannt:** 8 Minuten Tag, kleine Nächte, niemand stirbt.
 
-- **🔨 Bauen:** alle Gebäude. Jedes Gebäude bringt Licht, so wächst dein Land. Antippen, um es zu benutzen oder abzureißen.
-- **⬆️ Upgrades:** Wirtschaft, Volk, Kampf und Feuer, fast ohne Obergrenze.
-- **⚔️ Armee:** Schwertkämpfer und Bogenschützen, später Ritter und Katapulte. Verteidigen, marschieren, Lager angreifen.
-- **👹 Horde:** Die Wellen kommen von selbst. Rufe die Bosswelle für Meilensteine.
+Unten liegen **Bauen, Upgrades, Armee und Horde**. Rechts verteilt **Alle einteilen** jeden auf eine Arbeit. Was neu ist, blinkt.
 
-Power-ups gibt es für Bosse, jede dritte Welle, zerstörte Nester und Räuberlager. Holzlager, Speicher und Erzlager haben unbegrenzt Platz und warten, bis du sie antippst. Der Holzhain lässt mit Arbeitern laufend neue Bäume wachsen.
+- **Sieben Zeitalter:** Siedler, Dorf, Burg, König, Magie, Dampf, Zukunft. Häuser und Feuer verwandeln sich.
+- **Völker:** Menschen, Elfen und Zwerge in einer Stadt, gegen Orks, Untote, Drachen und das Mutterschiff.
+- **Wirtschaft:** Betriebe verarbeiten von selbst (Bretter, Eisen, Mana, Stahl, Chips …), Gebäude in fünf Stufen, Tauschen am Markt.
+- **Nach jeder Nacht** wählst du eine von drei Karten.
+- **Außerdem:** Fallen, Heldenfähigkeiten, Weltwunder, Außenposten an seltenen Schätzen, Ereignisse am Tag, besondere Nächte, Erfolge.
 
-Gegner gehen um Gebäude herum oder schlagen sie ein. Im Menü (☰) lassen sich Ton und Musik abstellen.
+Im Menü (☰) lassen sich Ton und Musik abstellen.

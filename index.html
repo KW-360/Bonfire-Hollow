@@ -160,6 +160,10 @@ body[data-nacht="blutmond"] #wetter{background:radial-gradient(ellipse at 50% 40
 body[data-nacht="nebelnacht"] #wetter{background:radial-gradient(ellipse at 50% 50%,transparent 18%,rgba(170,185,200,.55) 75%)}
 body[data-nacht="gewitter"] #wetter{background:repeating-linear-gradient(105deg,transparent 0 22px,rgba(170,200,255,.16) 22px 24px);animation:regen .35s linear infinite}
 @keyframes regen{to{background-position:-40px 150px}}
+.neuheit{animation:blink .8s infinite alternate!important;position:relative}
+.neuheit::after{content:"NEU";position:absolute;top:-6px;right:-4px;background:#ffd36a;color:#2a1a0c;font:800 9px system-ui;padding:1px 4px;border-radius:6px}
+#reiter .neuheit::after{top:-4px;right:0}
+@media (orientation:portrait){#neu-kasten{top:134px}}
 </style>
 </head>
 <body>
@@ -242,6 +246,8 @@ body[data-nacht="gewitter"] #wetter{background:repeating-linear-gradient(105deg,
   <p><b>Lager:</b> Steht ein Holzlager, Speicher oder Erzlager, bringen die Leute alles dorthin. Tippe darauf, um es einzusammeln.</p>
   <p>Nach jedem <b>Tag</b> kommt die <b>Nacht</b> mit einer Horde. Unter <b>👹 Horde</b> rufst du Bosswellen und schaltest Neues frei. Unter <b>⚔️ Armee</b> befehligst du Soldaten.</p>
   <p><b>Zeitalter:</b> Am Lagerfeuer. Jedes bringt neue Gebäude. <b>Höhlen</b> (schwarz auf der Karte) erforschen Wachen.</p>
+  <p><b>Völker und Kämpfer:</b> Elfenhain und Zwergenhalle bringen neue Leute und Truppen. <b>Seltene Schätze</b> draußen antippen: Außenposten errichten.</p>
+  <p><b>Held:</b> Nachts links die Fähigkeiten antippen. <b>Markt</b> antippen zum Tauschen.</p>
   <p><b>Nebel:</b> Wachen ins Dunkle der Karte schicken, um Dörfer, Nester und mehr zu finden.</p>
   <p><b>Das Feuer</b> ist euer Herz: Die Monster wollen es löschen. <b>Mauern</b> (unten bei Kampf) halten sie auf. <b>Arbeitsgebäude</b> brauchen Leute.</p>
   <p><b>Stadt:</b> Kirche, Markt, Taverne und mehr wirken, sobald jemand dort arbeitet. <b>Straßen</b> ziehst du wie Mauern. Dein <b>Held</b> ⭐ stirbt nie.</p>

@@ -153,14 +153,14 @@ starteWelle = boss => {
   altStarte(boss);
   const a = S.w?.aktiv; if (!a || a === vorher || boss) return;
   const nr = S.w.nr;
-  a.art = nr >= 4 && nr % 4 === 0 ? "blutmond" : nr >= 5 && nr % 7 === 5 ? "gewitter" : nr >= 5 && Math.random() < .18 ? "nebelnacht" : null;
+  a.art = nr >= 4 && nr % 4 === 0 && !ZEITBOSSE[nr] ? "blutmond" : nr >= 5 && nr % 7 === 5 ? "gewitter" : nr >= 5 && Math.random() < .18 ? "nebelnacht" : null;
   if (a.art) melde(`${NAECHTE[a.art][0]}: ${NAECHTE[a.art][1]}`);
-  if (a.art === "blutmond") { a.stufe += 2; S.thema = [...S.thema, ...S.thema.slice(0, 2)]; }
+  if (a.art === "blutmond") { a.stufe += 1; S.thema = [...S.thema, ...S.thema.slice(0, 2)]; }
   if (a.art === "nebelnacht") S.thema = [...S.thema, ART.geist.ab <= nr ? "geist" : "G", "G"];
   const k = ZEITBOSSE[nr] || (nr > 25 && nr % 3 === 0 ? BOSSE[nr % BOSSE.length] : null);
   if (k) {
     const m = rufeGegner(k, Math.random() * 6.283, a.stufe);
-    Object.assign(m, {boss:Math.max(1, Math.floor(nr / 3)), kraft:1 + nr / 40, mass:k === "mutterschiff" ? 1.5 : 1.35}); m.max = m.leben = Math.ceil(ART[k].leben * staerke(nr) * (sanft() ? .3 : 1.6)); a.zeitboss = k;
+    Object.assign(m, {boss:Math.max(1, Math.floor(nr / 3)), kraft:1 + nr / 40, mass:k === "mutterschiff" ? 1.5 : 1.35}); m.max = m.leben = Math.ceil(ART[k].leben * staerke(nr) * (sanft() ? .3 : 1)); a.zeitboss = k;
     melde(`👹 ${ART[k].name} führt die Horde an!`);
   }
 };

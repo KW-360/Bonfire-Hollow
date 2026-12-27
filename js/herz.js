@@ -63,11 +63,16 @@ function nachbarn_(m) {
   return raster.get((m.x >> 1) * 1000 + (m.y >> 1)) || [];
 }
 function draenge(m, dt) {
+  let px = 0, py = 0;
   for (const o of nachbarn_(m)) {
     if (o === m) continue;
     const dx = m.x - o.x, dy = m.y - o.y, e = Math.hypot(dx, dy), platz = ART[m.art]?.riese || ART[o.art]?.riese ? 1.9 : 1.2;
-    if (e > 0 && e < platz) { const nx = m.x + dx / e * dt * .9, ny = m.y + dy / e * dt * .9; if (ART[m.art].flug || !hindernis(dingBei(Math.round(nx), Math.round(ny)))) { m.x = nx; m.y = ny; } }
+    if (e > 0 && e < platz) { px += dx / e; py += dy / e; }
   }
+  const stark = Math.hypot(px, py); if (!stark) return;
+  // Nie stärker schieben, als man selbst läuft, sonst bleibt die Horde im Stau stehen.
+  const weg = Math.min(stark * .9, (ART[m.art].v || 1) * .55) * dt, nx = m.x + px / stark * weg, ny = m.y + py / stark * weg;
+  if (ART[m.art].flug || !hindernis(dingBei(Math.round(nx), Math.round(ny)))) { m.x = nx; m.y = ny; }
 }
 // Bei großen Horden: fertig verkleinerte Bilder, ohne Drehen und Schatten.
 const KLEINBILD = {};
